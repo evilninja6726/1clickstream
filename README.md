@@ -6,17 +6,19 @@
 - **Direct Manifest URL:** `https://1clickstream.vercel.app/manifest.json`
 - **1-Click Stremio Install:** `stremio://1clickstream.vercel.app/manifest.json`
 
-`1clickstream` is a full-featured, security-hardened direct-stream aggregation engine built on the Nuvio Streams architecture. When you click any movie or series episode, `1clickstream` fans out across **16+ direct cloud APIs, HLS players, anime sources, and link-unwrapping scrapers** in parallel—returning ready-to-play MP4, MKV, and `.m3u8` links without torrents or paid debrid requirements.
+`1clickstream` is a full-featured, security-hardened direct-stream aggregation engine built on the Nuvio Streams architecture. When you click any movie or series episode, `1clickstream` fans out across **34+ direct cloud APIs, HLS players, Indian regional sources, anime sources, and link-unwrapping scrapers** in parallel—returning ready-to-play MP4, MKV, and `.m3u8` links strictly in **English and Indian languages** without torrents or paid debrid requirements.
 
 ---
 
 ## Key Features
 
-- **16+ Parallel Stream Providers:**
+- **34+ Parallel Direct HTTP / HLS Providers (English & Indian Languages Only):**
   - **Cloud Bridge:** `ShowBox / FebBox` (4K, Dolby Vision, HDR10+, Atmos, TrueHD, multi-cookie 100 GB/month quota pool)
-  - **Direct API & HLS Embeds:** `VidZee`, `MP4Hydra` (with subtitles), `Vixsrc` (with Wyzie subtitles), `MovieBox` (HMAC-MD5 signed mobile API), `SoaperTV`, `VidSrc` (`#EXT-X-STREAM-INF` multi-resolution parser), `HDRezka`
-  - **Anime Specialists:** `HiAnime` (relative/absolute arc mapper), `AnimePahe` (safe non-eval Kwik unpacker)
-  - **Automated Shortener/Cloud Scrapers:** `UHDMovies`, `4KHDHub`, `HDHub4u`, `MoviesDrive`, `MoviesMod`, `DramaDrip`, `TopMovies`
+  - **Direct Mobile & OTT APIs:** `Castle` (EN + Hindi/Tamil/Telugu/Malayalam/Kannada), `NetMirror` (Netflix/PrimeVideo/Hotstar OTT), `DooFlix`, `StreamFlix`, `MovieBlast` (HMAC-SHA256 signed EN/HI/TE), `MovieBox` (HMAC-MD5 signed), `DahmerMovies` (raw 4K/1080p MKV/MP4)
+  - **Encrypted HLS & Direct Web Players:** `VidLink`, `VidRock` (AES-256-GCM), `Vidnest` (EN/HI), `PlayIMDb` (EN/HI), `VidZee`, `MP4Hydra`, `Vixsrc` (with Wyzie subtitles), `SoaperTV`, `VidSrc`, `HDRezka`
+  - **Indian Regional & Dual-Audio Specialists:** `Einthusan` (Hindi, Tamil, Telugu, Malayalam, Kannada, Bengali, Marathi, Punjabi), `DesiFlix`, `VegaMovies`, `MultiMovies`, `DVDPlay` (Malayalam/Tamil/Hindi), `MalluMV` (Malayalam/Tamil/Telugu/Kannada/Hindi), `UHDMovies`, `4KHDHub`, `HDHub4u`, `MoviesDrive`, `MoviesMod`, `DramaDrip`, `TopMovies`
+  - **Anime & Indian Dubbed Cartoons:** `HiAnime`, `AnimePahe`, `ToonStream` (Hindi/English dubs), `PureToons` (Hindi/English dubs)
+- **Strict Language Guard:** Backend stream filter automatically retains only English, Indian regional languages (`Hindi`, `Tamil`, `Telugu`, `Malayalam`, `Kannada`, `Bengali`, `Marathi`, `Punjabi`), and Dual/Multi-Audio streams while dropping foreign single-language dubs.
 - **Multi-Tenant Request Isolation:** Uses Node.js `AsyncLocalStorage` (`utils/requestContext.js`) so simultaneous users never share cookies, regions, or filters.
 - **Android-Safe URL Personalization:** Encodes settings in `/key=value/` URL path segments and stamps a unique SHA-1 addon ID (`org.1clickstream.streams_<hash>`).
 - **Two-Layer Caching:** Layer-1 30-minute stream cache (`addon.js`) + Layer-2 `RedisCache` (`utils/redisCache.js`) with Upstash TLS, 4-minute `PING` keep-alive, local JSON fallback, and self-healing Redis backfill.

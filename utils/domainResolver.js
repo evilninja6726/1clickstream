@@ -11,14 +11,17 @@ const SAURABH_URLS_JSON =
   'https://raw.githubusercontent.com/SaurabhKaperwan/Utils/refs/heads/main/urls.json';
 
 const DEFAULT_DOMAINS = Object.freeze({
-  uhdmovies: 'https://uhdmovies.email',
-  moviesmod: 'https://moviesmod.build',
+  uhdmovies: 'https://uhdmovies.ceo',
+  moviesmod: 'https://moviesmod.free',
   dramadrip: 'https://dramadrip.com',
-  topmovies: 'https://topmovies.rodeo',
-  hdhub4u: 'https://hdhub4u.frl',
-  '4khdhub': 'https://4khdhub.fans',
-  moviesdrive: 'https://moviesdrive.design',
-  gdflix: 'https://gdflix.dev'
+  topmovies: 'https://moviesleech.club',
+  hdhub4u: 'https://new17.hdhub4u.cl',
+  '4khdhub': 'https://4khdhub.one',
+  moviesdrive: 'https://new5.moviesdrive.cyou',
+  gdflix: 'https://new10.gdflix.io',
+  vegamovies: 'https://1vegamovies.shop',
+  multimovies: 'https://m1.multimovies.courses',
+  toonstream: 'https://toonstream.us'
 });
 
 let phisherCache = { data: null, expiresAt: 0 };
@@ -67,20 +70,25 @@ async function getProviderDomain(providerKey) {
     return normalizeOrigin(process.env[envKey], fallback);
   }
 
-  if (key === 'moviesdrive' || key === 'gdflix') {
-    const data = await fetchDomainDirectory(SAURABH_URLS_JSON, saurabhCache);
-    const candidate = data[key] || data[key.toUpperCase()] || data[`${key}_url`];
-    return normalizeOrigin(candidate, fallback);
+  const saurabhData = await fetchDomainDirectory(SAURABH_URLS_JSON, saurabhCache);
+  const saurabhCandidate =
+    saurabhData[key] || saurabhData[key.toUpperCase()] || saurabhData[`${key}_url`];
+  if (typeof saurabhCandidate === 'string' && isSafePublicUrl(saurabhCandidate)) {
+    return normalizeOrigin(saurabhCandidate, fallback);
   }
 
   const data = await fetchDomainDirectory(PHISHER_DOMAINS_URL, phisherCache);
   const aliases = {
     uhdmovies: ['UHDMovies', 'uhdmovies'],
-    moviesmod: ['MoviesMod', 'moviesmod'],
+    moviesmod: ['moviesmod', 'MoviesMod'],
     dramadrip: ['DramaDrip', 'dramadrip'],
-    topmovies: ['TopMovies', 'topmovies'],
-    hdhub4u: ['HDHub4u', 'hdhub4u', 'HDHUB4u'],
-    '4khdhub': ['4khdhub', '4KHDHub']
+    topmovies: ['topMovies', 'TopMovies', 'topmovies'],
+    hdhub4u: ['HDHUB4u', 'HDHub4u', 'hdhub4u'],
+    '4khdhub': ['4khdhub', '4KHDHub'],
+    moviesdrive: ['moviesdrive', 'MoviesDrive'],
+    vegamovies: ['vegamovies', 'VegaMovies'],
+    multimovies: ['MultiMovies', 'multimovies'],
+    toonstream: ['toonstream', 'ToonStream']
   }[key] || [key];
 
   for (const alias of aliases) {

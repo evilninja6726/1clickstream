@@ -11,6 +11,8 @@ const cheerio = require('cheerio');
 const {
   parseQuality,
   filterStreamsByCodecs,
+  filterStreamsByLanguage,
+  loadProviderRegistry,
   fetchWithTimeout,
   handleStreamRequest
 } = require('../addon');
@@ -371,4 +373,93 @@ test('TMDB API key pool rotates and automatically fails over on 401/429', async 
     process.env.TMDB_API_KEYS = prevKeys || '';
     process.env.TMDB_API_KEY = prevKey || '';
   }
+});
+
+test('loadProviderRegistry registers all 34 English & Indian direct HTTP/HLS providers', () => {
+  const registry = loadProviderRegistry();
+  const keys = Object.keys(registry);
+  assert.equal(keys.length, 34);
+  const expectedNew = [
+    'castle',
+    'netmirror',
+    'dooflix',
+    'streamflix',
+    'movieblast',
+    'dahmermovies',
+    'vidlink',
+    'vidnest',
+    'vidrock',
+    'playimdb',
+    'einthusan',
+    'desiflix',
+    'vegamovies',
+    'multimovies',
+    'dvdplay',
+    'mallumv',
+    'toonstream',
+    'puretoons'
+  ];
+  for (const k of expectedNew) {
+    assert.ok(registry[k], `Missing provider ${k}`);
+    assert.equal(typeof registry[k].run, 'function');
+  }
+});
+
+test('filterStreamsByLanguage retains English, Indian, and Dual-Audio while dropping foreign dubs', () => {
+  const sample = [
+    { name: 'VidLink 1080p', title: 'Inception (2010) [English]' },
+    { name: 'Castle 1080p', title: 'RRR (2022) [Telugu]' },
+    { name: 'Einthusan 1080p', title: 'Vikram [Tamil]' },
+    { name: 'DVDPlay 1080p', title: 'Manjummel Boys [Malayalam / Tamil / Hindi]' },
+    { name: 'VegaMovies 1080p', title: 'Jawan [Hindi / Dual-Audio]' },
+    { name: 'ShowBox 2160p', title: 'Dune.Part.Two.2024.2160p.WEB-DL.mkv' },
+    { name: 'MultiAudio 1080p', title: 'Movie [Multi-Audio Hindi + English + French]' },
+    { name: 'Foreign1 1080p', title: 'Inception [French VFF]' },
+    { name: 'Foreign2 1080p', title: 'Inception [Spanish Latino]' },
+    { name: 'Foreign3 1080p', title: 'Inception [Дубляж]' },
+    { name: 'Foreign4 1080p', title: 'Inception [Portuguese Dublado]' },
+    { name: 'Foreign5 720p', title: 'Inception [Arabic]' }
+  ];
+
+  const kept = filterStreamsByLanguage(sample);
+  assert.equal(kept.length, 7);
+  assert.ok(kept.every((s) => !s.name.startsWith('Foreign')));
+});
+
+test('Castle AES-128-CBC, VidRock AES-256-GCM, and MovieBlast HMAC-SHA256 helpers work accurately', () => {
+  const crypto = require('node:crypto');
+  const { decryptCastle } = require('../providers/castle');
+  const { decryptVidRockUrl } = require('../providers/vidrock');
+  const { generateSignedUrl } = require('../providers/movieblast');
+
+  // 1. Castle AES-128-CBC roundtrip
+  const secKeyB64 = Buffer.from('0123456789').toString('base64');
+  const combined = Buffer.concat([Buffer.from('0123456789'), Buffer.from('T!BgJB')]);
+  const key16 = Buffer.alloc(16, 0);
+  combined.copy(key16, 0, 0, 16);
+  const plainJson = JSON.stringify({ data: { videoUrl: 'https://cdn.castle.example/movie.mp4' } });
+  const cipher = crypto.createCipheriv('aes-128-cbc', key16, key16);
+  const encB64 = Buffer.concat([cipher.update(plainJson, 'utf8'), cipher.final()]).toString('base64');
+  assert.equal(decryptCastle(encB64, secKeyB64), plainJson);
+
+  // 2. VidRock AES-256-GCM roundtrip
+  const vrKey = Buffer.from(
+    '7f3e9c2a8b5d1f4e6a9c3b7d2e5f8a1c4b6d9e2f5a8c1b4d7e9f2a5c8b1d4e7f',
+    'hex'
+  );
+  const iv = crypto.randomBytes(12);
+  const vrCipher = crypto.createCipheriv('aes-256-gcm', vrKey, iv);
+  const vrPlain = 'https://cdn.vidrock.example/hls/master.m3u8';
+  const vrCt = Buffer.concat([vrCipher.update(vrPlain, 'utf8'), vrCipher.final()]);
+  const vrTag = vrCipher.getAuthTag();
+  const vrPayload = Buffer.concat([iv, vrCt, vrTag])
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  assert.equal(decryptVidRockUrl(vrPayload), vrPlain);
+
+  // 3. MovieBlast signed URL format
+  const signed = generateSignedUrl('https://cdn.cloud-mb.xyz/movies/rrr-1080p.mp4');
+  assert.match(signed, /^https:\/\/cdn\.cloud-mb\.xyz\/movies\/rrr-1080p\.mp4\?verify=\d+-.+$/);
 });

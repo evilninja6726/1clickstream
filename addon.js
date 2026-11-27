@@ -13,7 +13,13 @@ const { isSafePublicUrl, DEFAULT_USER_AGENT } = require('./utils/httpClient');
 const { sanitizeCacheSegment, resolveSafeCachePath } = require('./utils/redisCache');
 
 const STREAM_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes (Layer-1 stream cache)
-const DEFAULT_PROVIDER_TIMEOUT_MS = 30000;
+const DEFAULT_PROVIDER_TIMEOUT_MS = process.env.VERCEL ? 22000 : 30000;
+
+const ALLOWED_AUDIO_LANG_RE =
+  /\b(?:english|eng|dual(?:[\s._-]*audio)?|multi(?:[\s._-]*audio)?|original|hindi|hin|tamil|tam|telugu|tel|malayalam|mal|kannada|kan|bengali|bangla|ben|marathi|mar|punjabi|pan|gujarati|odia|urdu|indian|desi|bollywood|tollywood|kollywood|mollywood|sandalwood)\b/i;
+
+const DISALLOWED_SINGLE_DUB_RE =
+  /\b(?:french|vf|vff|vfq|vostfr|truefrench|spanish|latino|castellano|espanol|español|german|deutsch|italian|italiano|russian|rus|dublado|portuguese|português|pt-br|arabic|persian|farsi|turkish|türkçe|polish|lektor|napisy|ukrainian|indonesian|vietnamese|thai|hungarian|czech)\b|[А-Яа-яЁё]{3,}/i;
 
 let streamRedisClient = null;
 let streamRedisReady = false;
@@ -207,7 +213,25 @@ function filterStreamsByCodecs(streams, excludeCodecs = {}) {
 }
 
 /**
- * Applies minimum quality thresholds, codec exclusions, URL safety validation, and deduplication.
+ * Enforces English & Indian languages only: drops streams explicitly tagged with
+ * non-English / non-Indian single-audio dubs unless they also carry English, Indian,
+ * or Dual/Multi-Audio tracks.
+ * @param {Array<any>} streams
+ * @returns {Array<any>}
+ */
+function filterStreamsByLanguage(streams) {
+  if (!Array.isArray(streams)) return [];
+  return streams.filter((stream) => {
+    const combined = `${stream.name || ''} ${stream.title || ''} ${stream.description || ''}`;
+    if (!DISALLOWED_SINGLE_DUB_RE.test(combined)) {
+      return true;
+    }
+    return ALLOWED_AUDIO_LANG_RE.test(combined);
+  });
+}
+
+/**
+ * Applies minimum quality thresholds, codec exclusions, language guard, URL safety validation, and deduplication.
  */
 function applyAllStreamFilters(streams, providerKey, userConfig = {}) {
   if (!Array.isArray(streams) || streams.length === 0) return [];
@@ -215,6 +239,8 @@ function applyAllStreamFilters(streams, providerKey, userConfig = {}) {
   let filtered = streams.filter(
     (s) => s && typeof s.url === 'string' && isSafePublicUrl(s.url)
   );
+
+  filtered = filterStreamsByLanguage(filtered);
 
   const minQualities =
     userConfig.min_qualities && typeof userConfig.min_qualities === 'object'
@@ -466,6 +492,96 @@ function loadProviderRegistry() {
       name: 'AnimePahe',
       envToggle: 'ENABLE_ANIMEPAHE_PROVIDER',
       run: (ctx) => require('./providers/animepahe').getStreams(ctx)
+    },
+    castle: {
+      name: 'Castle',
+      envToggle: 'ENABLE_CASTLE_PROVIDER',
+      run: (ctx) => require('./providers/castle').getStreams(ctx)
+    },
+    netmirror: {
+      name: 'NetMirror',
+      envToggle: 'ENABLE_NETMIRROR_PROVIDER',
+      run: (ctx) => require('./providers/netmirror').getStreams(ctx)
+    },
+    dooflix: {
+      name: 'DooFlix',
+      envToggle: 'ENABLE_DOOFLIX_PROVIDER',
+      run: (ctx) => require('./providers/dooflix').getStreams(ctx)
+    },
+    streamflix: {
+      name: 'StreamFlix',
+      envToggle: 'ENABLE_STREAMFLIX_PROVIDER',
+      run: (ctx) => require('./providers/streamflix').getStreams(ctx)
+    },
+    movieblast: {
+      name: 'MovieBlast',
+      envToggle: 'ENABLE_MOVIEBLAST_PROVIDER',
+      run: (ctx) => require('./providers/movieblast').getStreams(ctx)
+    },
+    dahmermovies: {
+      name: 'DahmerMovies',
+      envToggle: 'ENABLE_DAHMERMOVIES_PROVIDER',
+      run: (ctx) => require('./providers/dahmermovies').getStreams(ctx)
+    },
+    vidlink: {
+      name: 'VidLink',
+      envToggle: 'ENABLE_VIDLINK_PROVIDER',
+      run: (ctx) => require('./providers/vidlink').getStreams(ctx)
+    },
+    vidnest: {
+      name: 'Vidnest',
+      envToggle: 'ENABLE_VIDNEST_PROVIDER',
+      run: (ctx) => require('./providers/vidnest').getStreams(ctx)
+    },
+    vidrock: {
+      name: 'VidRock',
+      envToggle: 'ENABLE_VIDROCK_PROVIDER',
+      run: (ctx) => require('./providers/vidrock').getStreams(ctx)
+    },
+    playimdb: {
+      name: 'PlayIMDb',
+      envToggle: 'ENABLE_PLAYIMDB_PROVIDER',
+      run: (ctx) => require('./providers/playimdb').getStreams(ctx)
+    },
+    einthusan: {
+      name: 'Einthusan',
+      envToggle: 'ENABLE_EINTHUSAN_PROVIDER',
+      run: (ctx) => require('./providers/einthusan').getStreams(ctx)
+    },
+    desiflix: {
+      name: 'DesiFlix',
+      envToggle: 'ENABLE_DESIFLIX_PROVIDER',
+      run: (ctx) => require('./providers/desiflix').getStreams(ctx)
+    },
+    vegamovies: {
+      name: 'VegaMovies',
+      envToggle: 'ENABLE_VEGAMOVIES_PROVIDER',
+      run: (ctx) => require('./providers/vegamovies').getStreams(ctx)
+    },
+    multimovies: {
+      name: 'MultiMovies',
+      envToggle: 'ENABLE_MULTIMOVIES_PROVIDER',
+      run: (ctx) => require('./providers/multimovies').getStreams(ctx)
+    },
+    dvdplay: {
+      name: 'DVDPlay',
+      envToggle: 'ENABLE_DVDPLAY_PROVIDER',
+      run: (ctx) => require('./providers/dvdplay').getStreams(ctx)
+    },
+    mallumv: {
+      name: 'MalluMV',
+      envToggle: 'ENABLE_MALLUMV_PROVIDER',
+      run: (ctx) => require('./providers/mallumv').getStreams(ctx)
+    },
+    toonstream: {
+      name: 'ToonStream',
+      envToggle: 'ENABLE_TOONSTREAM_PROVIDER',
+      run: (ctx) => require('./providers/toonstream').getStreams(ctx)
+    },
+    puretoons: {
+      name: 'PureToons',
+      envToggle: 'ENABLE_PURETOONS_PROVIDER',
+      run: (ctx) => require('./providers/puretoons').getStreams(ctx)
     }
   };
 }
@@ -683,6 +799,7 @@ module.exports = {
   parseStremioRequestId,
   parseQuality,
   filterStreamsByCodecs,
+  filterStreamsByLanguage,
   applyAllStreamFilters,
   fetchWithTimeout,
   fetchWithRetry,
