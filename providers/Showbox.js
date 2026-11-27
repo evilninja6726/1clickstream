@@ -422,13 +422,26 @@ async function getStreamsFromTmdbId(
     global.regionAvailabilityStatus = {};
   }
 
-  // Build candidate cookie pool: URL multi-cookie -> URL single cookie -> disk cookies.txt
+  // Build candidate cookie pool: URL multi-cookie -> URL single cookie -> env vars (Vercel-friendly) -> disk cookies.txt
   const candidateCookies = [];
   if (Array.isArray(reqCfg.cookies) && reqCfg.cookies.length > 0) {
     candidateCookies.push(...reqCfg.cookies);
   }
   if (userCookie || reqCfg.cookie || global.currentRequestUserCookie) {
     candidateCookies.push(userCookie || reqCfg.cookie || global.currentRequestUserCookie);
+  }
+  if (candidateCookies.length === 0) {
+    const envRaw = [process.env.FEBBOX_COOKIES, process.env.FEBBOX_UI_COOKIE]
+      .filter(Boolean)
+      .join(',');
+    if (envRaw) {
+      candidateCookies.push(
+        ...envRaw
+          .split(',')
+          .map(normalizeCookieToken)
+          .filter(Boolean)
+      );
+    }
   }
   if (candidateCookies.length === 0) {
     candidateCookies.push(...loadCookiesFromDisk());
