@@ -418,55 +418,65 @@ function loadProviderRegistry() {
     vidzee: {
       name: 'VidZee',
       envToggle: 'ENABLE_VIDZEE_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/VidZee').getStreams(ctx)
     },
     mp4hydra: {
       name: 'MP4Hydra',
       envToggle: 'ENABLE_MP4HYDRA_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/MP4Hydra').getStreams(ctx)
     },
     vixsrc: {
       name: 'Vixsrc',
       envToggle: 'ENABLE_VIXSRC_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/vixsrc').getStreams(ctx)
     },
     moviebox: {
       name: 'MovieBox',
       envToggle: 'ENABLE_MOVIEBOX_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/moviebox').getStreams(ctx)
     },
     soapertv: {
       name: 'Soaper TV',
       envToggle: 'ENABLE_SOAPERTV_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/soapertv').getStreams(ctx)
     },
     vidsrc: {
       name: 'VidSrc',
-      envToggle: null, // Always server-enabled per DeepWiki Page 2.1
+      envToggle: 'ENABLE_VIDSRC_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/vidsrcextractor').getStreams(ctx)
     },
     uhdmovies: {
       name: 'UHDMovies',
       envToggle: 'ENABLE_UHDMOVIES_PROVIDER',
       externalEnvUrl: 'EXTERNAL_UHDMOVIES_URL',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/uhdmovies').getStreams(ctx)
     },
     moviesmod: {
       name: 'MoviesMod',
       envToggle: 'ENABLE_MOVIESMOD_PROVIDER',
       externalEnvUrl: 'EXTERNAL_MOVIESMOD_URL',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/moviesmod').getStreams(ctx)
     },
     dramadrip: {
       name: 'DramaDrip',
       envToggle: 'ENABLE_DRAMADRIP_PROVIDER',
       externalEnvUrl: 'EXTERNAL_DRAMADRIP_URL',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/dramadrip').getStreams(ctx)
     },
     topmovies: {
       name: 'TopMovies',
       envToggle: 'ENABLE_TOPMOVIES_PROVIDER',
       externalEnvUrl: 'EXTERNAL_TOPMOVIES_URL',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/topmovies').getStreams(ctx)
     },
     '4khdhub': {
@@ -487,11 +497,13 @@ function loadProviderRegistry() {
     hianime: {
       name: 'HiAnime',
       envToggle: 'ENABLE_HIANIME_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/hianime').getStreams(ctx)
     },
     animepahe: {
       name: 'AnimePahe',
       envToggle: 'ENABLE_ANIMEPAHE_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/animepahe').getStreams(ctx)
     },
     castle: {
@@ -507,6 +519,7 @@ function loadProviderRegistry() {
     dooflix: {
       name: 'DooFlix',
       envToggle: 'ENABLE_DOOFLIX_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/dooflix').getStreams(ctx)
     },
     streamflix: {
@@ -532,6 +545,7 @@ function loadProviderRegistry() {
     vidnest: {
       name: 'Vidnest',
       envToggle: 'ENABLE_VIDNEST_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/vidnest').getStreams(ctx)
     },
     vidrock: {
@@ -542,6 +556,7 @@ function loadProviderRegistry() {
     playimdb: {
       name: 'PlayIMDb',
       envToggle: 'ENABLE_PLAYIMDB_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/playimdb').getStreams(ctx)
     },
     einthusan: {
@@ -557,21 +572,25 @@ function loadProviderRegistry() {
     vegamovies: {
       name: 'VegaMovies',
       envToggle: 'ENABLE_VEGAMOVIES_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/vegamovies').getStreams(ctx)
     },
     multimovies: {
       name: 'MultiMovies',
       envToggle: 'ENABLE_MULTIMOVIES_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/multimovies').getStreams(ctx)
     },
     dvdplay: {
       name: 'DVDPlay',
       envToggle: 'ENABLE_DVDPLAY_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/dvdplay').getStreams(ctx)
     },
     mallumv: {
       name: 'MalluMV',
       envToggle: 'ENABLE_MALLUMV_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/mallumv').getStreams(ctx)
     },
     toonstream: {
@@ -582,6 +601,7 @@ function loadProviderRegistry() {
     puretoons: {
       name: 'PureToons',
       envToggle: 'ENABLE_PURETOONS_PROVIDER',
+      defaultEnabled: false,
       run: (ctx) => require('./providers/puretoons').getStreams(ctx)
     }
   };
@@ -607,9 +627,13 @@ function isProviderEnabled(providerKey, entry, userConfig = {}) {
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean);
 
-    if (allowlist.length > 0 && !allowlist.includes(providerKey.toLowerCase())) {
-      return false;
+    if (allowlist.length > 0) {
+      return allowlist.includes(providerKey.toLowerCase());
     }
+  }
+
+  if (entry.defaultEnabled === false) {
+    return Boolean(entry.envToggle && process.env[entry.envToggle] === 'true');
   }
 
   return true;

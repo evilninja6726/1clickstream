@@ -52,10 +52,12 @@ function matches4kHdHubCard(card, ctx) {
     }
   }
 
-  const dist = levenshtein.get(
-    normalizeForDistance(ctx.title),
-    normalizeForDistance(card.title)
-  );
+  const normWant = normalizeForDistance(ctx.title);
+  const normCard = normalizeForDistance(card.title);
+  if (normWant && normCard.startsWith(`${normWant} `) && ctx.year && card.year) {
+    return true;
+  }
+  const dist = levenshtein.get(normWant, normCard);
   return dist < 5;
 }
 

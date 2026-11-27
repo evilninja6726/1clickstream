@@ -117,8 +117,12 @@ async function queryPlatform(apiBase, platform, ctx) {
     { timeout: 7000, headers: { ...headers, Usertoken: '' } }
   );
   const pData = playerRes.data || {};
-  if (pData.status === 'ok' && isSafePublicUrl(pData.video_link)) {
-    const referer = pData.referer || apiBase;
+  if (
+    (pData.status === 'ok' || pData.status === 'otp' || pData.video_link) &&
+    isSafePublicUrl(pData.video_link)
+  ) {
+    const rawRef = pData.referer || apiBase;
+    const referer = rawRef.endsWith('/') ? rawRef : `${rawRef}/`;
     return [
       {
         name: `NetMirror 1080p`,

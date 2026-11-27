@@ -65,6 +65,24 @@ async function extractRubyStreamM3u8(embedUrl, baseUrl) {
   return null;
 }
 
+async function extractVidMolyM3u8(embedUrl, baseUrl) {
+  try {
+    const res = await axios.get(embedUrl, {
+      timeout: 6500,
+      headers: {
+        'User-Agent': DEFAULT_USER_AGENT,
+        Referer: `${baseUrl}/`
+      }
+    });
+    const html = String(res.data || '');
+    const m3u8Match = html.match(/https?:\/\/[^"'\s\\]+\.m3u8[^"'\s\\]*/i);
+    if (m3u8Match && isSafePublicUrl(m3u8Match[0])) {
+      return m3u8Match[0];
+    }
+  } catch (_e) {}
+  return null;
+}
+
 /**
  * ToonStream Direct Hindi & English Dubbed Anime / Cartoon Provider.
  */
@@ -88,7 +106,15 @@ async function getStreams(ctx) {
     if (!Array.isArray(items) || items.length === 0) return [];
 
     const wantType = ctx.type === 'series' ? 'series' : 'movie';
-    const chosen = items.find((d) => d.type === wantType) || items[0];
+    const wantTitle = ctx.title.toLowerCase().trim();
+    const chosen =
+      items.find(
+        (d) =>
+          d.type === wantType &&
+          String(d.title || '').toLowerCase().trim() === wantTitle
+      ) ||
+      items.find((d) => d.type === wantType) ||
+      items[0];
     if (!chosen || !chosen.url) return [];
 
     let targetUrl = new URL(chosen.url, baseUrl).toString();
@@ -125,6 +151,28 @@ async function getStreams(ctx) {
           streams.push({
             name: 'ToonStream 1080p',
             title: `${ctx.title} — Ruby Direct HLS [Hindi / English Dub]`,
+            url: m3u8,
+            quality: '1080p',
+            codecs: ['H.264'],
+            provider: 'ToonStream',
+            headers: streamHeaders,
+            behaviorHints: {
+              notWebReady: true,
+              proxyHeaders: { request: streamHeaders }
+            }
+          });
+        }
+      } else if (/vidmoly\.(?:net|to|me)/i.test(rawUrl)) {
+        const m3u8 = await extractVidMolyM3u8(rawUrl, baseUrl);
+        if (m3u8) {
+          const origin = new URL(rawUrl).origin;
+          const streamHeaders = {
+            'User-Agent': DEFAULT_USER_AGENT,
+            Referer: `${origin}/`
+          };
+          streams.push({
+            name: 'ToonStream 1080p',
+            title: `${ctx.title} — VidMoly Direct HLS [Hindi / English Dub]`,
             url: m3u8,
             quality: '1080p',
             codecs: ['H.264'],

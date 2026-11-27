@@ -77,51 +77,94 @@ async function getStreams(ctx) {
 
   try {
     const baseDomain = await getProviderDomain('moviesdrive');
-    const searchCacheKey = `search_${ctx.title.toLowerCase()}`;
+    const searchCacheKey = `search_v2_${ctx.type}_${ctx.imdbId || ctx.title.toLowerCase()}`;
     let matchedPostUrl = await cache.getFromCache(searchCacheKey, 'search');
 
     if (!matchedPostUrl) {
       let bestScore = 0;
-      for (let page = 1; page <= MAX_SEARCH_PAGES; page++) {
-        const searchUrl =
-          page === 1
-            ? `${baseDomain}/?s=${encodeURIComponent(ctx.title)}`
-            : `${baseDomain}/page/${page}/?s=${encodeURIComponent(ctx.title)}`;
-        debugLog('Searching page', page, searchUrl);
 
-        let res;
-        try {
-          res = await session.get(searchUrl);
-        } catch (_e) {
-          break;
-        }
+      // 1. Modern MoviesDrive JSON Search API (`/search.php?q=...&page=1`) with exact IMDb ID matching
+      try {
+        const apiRes = await session.get(
+          `${baseDomain}/search.php?q=${encodeURIComponent(ctx.title)}&page=1`,
+          { headers: { Referer: `${baseDomain}/` }, timeout: 5000 }
+        );
+        const parsed =
+          typeof apiRes.data === 'string' ? JSON.parse(apiRes.data) : apiRes.data;
+        const hits = (parsed && parsed.hits) || [];
 
-        const $ = cheerio.load(String(res.data || ''));
-        const cards = $('article a[href], .thumb a[href], h2.entry-title a[href]');
-        if (cards.length === 0) break;
+        for (const h of hits) {
+          const doc = (h && h.document) || {};
+          const permalink = String(doc.permalink || '');
+          const postTitle = String(doc.post_title || '');
+          if (!permalink) continue;
 
-        cards.each((_i, a) => {
-          const text = $(a).attr('title') || $(a).text().trim();
-          const href = $(a).attr('href');
-          if (!href || !text) return;
+          const pathOnly = new URL(permalink, baseDomain).pathname;
+          const candidateUrl = new URL(pathOnly, baseDomain).toString();
+          if (!isSafePublicUrl(candidateUrl)) continue;
 
-          const score = scoreTitleSimilarity(ctx.title, text);
-          const yearBonus =
-            ctx.year && text.includes(String(ctx.year)) ? 15 : 0;
-          const total = score + yearBonus;
-
-          if (total > bestScore && score >= 45) {
-            try {
-              const full = new URL(href, baseDomain).toString();
-              if (isSafePublicUrl(full)) {
-                bestScore = total;
-                matchedPostUrl = full;
-              }
-            } catch (_e) {}
+          if (ctx.imdbId && doc.imdb_id && doc.imdb_id === ctx.imdbId) {
+            matchedPostUrl = candidateUrl;
+            bestScore = 200;
+            break;
           }
-        });
 
-        if (bestScore >= 85) break;
+          const score = scoreTitleSimilarity(ctx.title, postTitle);
+          const yearBonus =
+            ctx.year && postTitle.includes(String(ctx.year)) ? 15 : 0;
+          const total = score + yearBonus;
+          if (total > bestScore && score >= 45) {
+            bestScore = total;
+            matchedPostUrl = candidateUrl;
+          }
+        }
+      } catch (_e) {
+        // Fall through to HTML pagination fallback
+      }
+
+      // 2. Legacy HTML Pagination Fallback
+      if (!matchedPostUrl) {
+        for (let page = 1; page <= MAX_SEARCH_PAGES; page++) {
+          const searchUrl =
+            page === 1
+              ? `${baseDomain}/?s=${encodeURIComponent(ctx.title)}`
+              : `${baseDomain}/page/${page}/?s=${encodeURIComponent(ctx.title)}`;
+          debugLog('Searching page', page, searchUrl);
+
+          let res;
+          try {
+            res = await session.get(searchUrl);
+          } catch (_e) {
+            break;
+          }
+
+          const $ = cheerio.load(String(res.data || ''));
+          const cards = $('article a[href], .thumb a[href], h2.entry-title a[href]');
+          if (cards.length === 0) break;
+
+          cards.each((_i, a) => {
+            const text = $(a).attr('title') || $(a).text().trim();
+            const href = $(a).attr('href');
+            if (!href || !text) return;
+
+            const score = scoreTitleSimilarity(ctx.title, text);
+            const yearBonus =
+              ctx.year && text.includes(String(ctx.year)) ? 15 : 0;
+            const total = score + yearBonus;
+
+            if (total > bestScore && score >= 45) {
+              try {
+                const full = new URL(href, baseDomain).toString();
+                if (isSafePublicUrl(full)) {
+                  bestScore = total;
+                  matchedPostUrl = full;
+                }
+              } catch (_e) {}
+            }
+          });
+
+          if (bestScore >= 85) break;
+        }
       }
 
       if (!matchedPostUrl) return [];
@@ -142,8 +185,9 @@ async function getStreams(ctx) {
       const $ = cheerio.load(String(postRes.data || ''));
       const containerUrls = [];
 
-      $('.entry-content a[href]').each((_i, a) => {
+      $('a[href]').each((_i, a) => {
         const href = $(a).attr('href') || '';
+        if (/\/tag\//i.test(href)) return;
         const contextText = `${$(a).closest('p, h4, h5').prev().text()} ${$(a).text()}`;
         if (!/mdrive|hubcloud|gdflix|gdlink|pixeldrain/i.test(href)) return;
 
@@ -164,8 +208,13 @@ async function getStreams(ctx) {
         } catch (_e) {}
       });
 
+      // Prioritize highest resolutions (4K / 1080p) first
+      const qScore = (txt) =>
+        /2160p|\b4k\b/i.test(txt) ? 4 : /1080p/i.test(txt) ? 3 : /720p/i.test(txt) ? 2 : 1;
+      containerUrls.sort((a, b) => qScore(b.label) - qScore(a.label));
+
       intermediateHostLinks = [];
-      for (const item of containerUrls.slice(0, 6)) {
+      for (const item of containerUrls.slice(0, 5)) {
         if (/mdrive|archives/i.test(item.url)) {
           try {
             const subRes = await session.get(item.url);
@@ -208,7 +257,7 @@ async function getStreams(ctx) {
     const settled = await Promise.allSettled(
       intermediateHostLinks.slice(0, 8).map(async (hostItem) => {
         const extracted = await loadExtractor(hostItem.url, session, {
-          skip10Gbps: true // MoviesDrive skips broken 10Gbps links per DeepWiki Page 4.3
+          skip10Gbps: false
         });
         return extracted.map((ex) => {
           const quality = detectQualityLabel(hostItem.label);

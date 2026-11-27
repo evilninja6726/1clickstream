@@ -361,40 +361,40 @@
   <script>
     (function () {
       const PROVIDERS = [
-        { id: 'showbox', label: 'ShowBox / FebBox', fast: true },
-        { id: 'castle', label: 'Castle (EN + Indian)', fast: true },
-        { id: 'netmirror', label: 'NetMirror (OTT)', fast: true },
-        { id: 'vidlink', label: 'VidLink (HLS)', fast: true },
-        { id: 'vidrock', label: 'VidRock (HLS)', fast: true },
-        { id: 'vidnest', label: 'Vidnest (EN/HI)', fast: true },
-        { id: 'dooflix', label: 'DooFlix (EN/HI)', fast: true },
-        { id: 'streamflix', label: 'StreamFlix (EN/HI)', fast: true },
-        { id: 'movieblast', label: 'MovieBlast (EN/HI/TE)', fast: true },
-        { id: 'dahmermovies', label: 'DahmerMovies (4K/1080p)', fast: true },
-        { id: 'playimdb', label: 'PlayIMDb (EN/HI)', fast: true },
-        { id: 'einthusan', label: 'Einthusan (8 Indian Langs)', fast: true },
-        { id: 'desiflix', label: 'DesiFlix (Hindi)', fast: true },
-        { id: 'vidzee', label: 'VidZee', fast: true },
-        { id: 'mp4hydra', label: 'MP4Hydra', fast: true },
-        { id: 'vixsrc', label: 'Vixsrc (HLS)', fast: true },
-        { id: 'moviebox', label: 'MovieBox', fast: true },
-        { id: 'soapertv', label: 'SoaperTV', fast: true },
-        { id: 'vidsrc', label: 'VidSrc', fast: true },
-        { id: 'uhdmovies', label: 'UHDMovies (4K)', fast: false },
-        { id: '4khdhub', label: '4KHDHub', fast: false },
-        { id: 'hdhub4u', label: 'HDHub4u', fast: false },
-        { id: 'moviesdrive', label: 'MoviesDrive', fast: false },
-        { id: 'moviesmod', label: 'MoviesMod', fast: false },
-        { id: 'vegamovies', label: 'VegaMovies (Dual)', fast: false },
-        { id: 'multimovies', label: 'MultiMovies (Dual)', fast: false },
-        { id: 'dvdplay', label: 'DVDPlay (ML/TA/HI)', fast: false },
-        { id: 'mallumv', label: 'MalluMV (South/HI)', fast: false },
-        { id: 'dramadrip', label: 'DramaDrip', fast: false },
-        { id: 'topmovies', label: 'TopMovies', fast: false },
-        { id: 'hianime', label: 'HiAnime', fast: true },
-        { id: 'animepahe', label: 'AnimePahe', fast: true },
-        { id: 'toonstream', label: 'ToonStream (HI/EN Dub)', fast: false },
-        { id: 'puretoons', label: 'PureToons (HI/EN Dub)', fast: false }
+        { id: 'showbox', label: 'ShowBox / FebBox', fast: true, defaultOn: true },
+        { id: '4khdhub', label: '4KHDHub (4K/Dual)', fast: false, defaultOn: true },
+        { id: 'hdhub4u', label: 'HDHub4u (Dual)', fast: false, defaultOn: true },
+        { id: 'moviesdrive', label: 'MoviesDrive (4K/Dual)', fast: false, defaultOn: true },
+        { id: 'netmirror', label: 'NetMirror (NF/PV/HS)', fast: true, defaultOn: true },
+        { id: 'vidlink', label: 'VidLink (4K/1080p)', fast: true, defaultOn: true },
+        { id: 'vidrock', label: 'VidRock (HLS)', fast: true, defaultOn: true },
+        { id: 'castle', label: 'Castle (EN + Indian)', fast: true, defaultOn: true },
+        { id: 'streamflix', label: 'StreamFlix (EN/HI)', fast: true, defaultOn: true },
+        { id: 'movieblast', label: 'MovieBlast (EN/HI/TE)', fast: true, defaultOn: true },
+        { id: 'einthusan', label: 'Einthusan (8 Indian Langs)', fast: true, defaultOn: true },
+        { id: 'desiflix', label: 'DesiFlix (Hindi)', fast: true, defaultOn: true },
+        { id: 'toonstream', label: 'ToonStream (HI/EN Dub)', fast: true, defaultOn: true },
+        { id: 'dahmermovies', label: 'DahmerMovies (4K/1080p)', fast: true, defaultOn: true },
+        { id: 'vidnest', label: 'Vidnest (EN/HI)', fast: true, defaultOn: false },
+        { id: 'dooflix', label: 'DooFlix (EN/HI)', fast: true, defaultOn: false },
+        { id: 'playimdb', label: 'PlayIMDb (EN/HI)', fast: true, defaultOn: false },
+        { id: 'vidzee', label: 'VidZee', fast: true, defaultOn: false },
+        { id: 'mp4hydra', label: 'MP4Hydra', fast: true, defaultOn: false },
+        { id: 'vixsrc', label: 'Vixsrc (HLS)', fast: true, defaultOn: false },
+        { id: 'moviebox', label: 'MovieBox', fast: true, defaultOn: false },
+        { id: 'soapertv', label: 'SoaperTV', fast: false, defaultOn: false },
+        { id: 'vidsrc', label: 'VidSrc', fast: false, defaultOn: false },
+        { id: 'uhdmovies', label: 'UHDMovies (4K)', fast: false, defaultOn: false },
+        { id: 'moviesmod', label: 'MoviesMod', fast: false, defaultOn: false },
+        { id: 'vegamovies', label: 'VegaMovies (Dual)', fast: false, defaultOn: false },
+        { id: 'multimovies', label: 'MultiMovies (Dual)', fast: false, defaultOn: false },
+        { id: 'dvdplay', label: 'DVDPlay (ML/TA/HI)', fast: false, defaultOn: false },
+        { id: 'mallumv', label: 'MalluMV (South/HI)', fast: false, defaultOn: false },
+        { id: 'dramadrip', label: 'DramaDrip', fast: false, defaultOn: false },
+        { id: 'topmovies', label: 'TopMovies', fast: false, defaultOn: false },
+        { id: 'hianime', label: 'HiAnime', fast: false, defaultOn: false },
+        { id: 'animepahe', label: 'AnimePahe', fast: false, defaultOn: false },
+        { id: 'puretoons', label: 'PureToons (HI/EN Dub)', fast: false, defaultOn: false }
       ];
 
       const QUALITIES = ['', '360p', '480p', '720p', '1080p', '2160p'];
@@ -407,7 +407,7 @@
         const lbl = document.createElement('label');
         const cb = document.createElement('input');
         cb.type = 'checkbox';
-        cb.checked = true;
+        cb.checked = p.defaultOn !== false;
         cb.dataset.provider = p.id;
         cb.addEventListener('change', updatePreview);
 
@@ -461,7 +461,11 @@
         document.querySelectorAll('input[data-provider]').forEach((cb) => {
           if (cb.checked) selected.push(cb.dataset.provider);
         });
-        if (selected.length > 0 && selected.length < PROVIDERS.length) {
+        const defaultIds = PROVIDERS.filter((p) => p.defaultOn !== false).map((p) => p.id);
+        const matchesDefault =
+          selected.length === defaultIds.length &&
+          selected.every((id) => defaultIds.includes(id));
+        if (selected.length > 0 && !matchesDefault) {
           segments.push('providers=' + encodeURIComponent(selected.join(',')));
         }
 

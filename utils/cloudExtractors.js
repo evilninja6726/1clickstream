@@ -433,14 +433,31 @@ async function loadExtractor(urlStr, session, opts = {}) {
       try {
         const res = await session.get(urlStr);
         const $ = cheerio.load(String(res.data || ''));
-        const inner = $(
+        const candidates = [];
+        $(
           'a[href*="hubcloud"], a[href*="hubcdn"], a[href*="gdflix"], a[href*="pixeldrain"]'
-        )
-          .first()
-          .attr('href');
-        const resolvedInner = safeResolveUrl(inner, urlStr);
-        if (resolvedInner && resolvedInner !== urlStr) {
-          return loadExtractor(resolvedInner, session, opts);
+        ).each((_i, el) => {
+          const href = $(el).attr('href');
+          const resolved = safeResolveUrl(href, urlStr);
+          if (!resolved || resolved === urlStr) return;
+          const txt = `${$(el).closest('p, h3, h4, h5, div').prev().text()} ${$(el).parent().text()} ${$(el).text()}`.replace(
+            /\s+/g,
+            ' '
+          );
+          candidates.push({ url: resolved, text: txt });
+        });
+
+        let chosen = candidates[0] && candidates[0].url;
+        if (opts.episode && candidates.length > 1) {
+          const epRe = new RegExp(
+            `(?:episode|ep|e)\\s*0*${Number(opts.episode)}\\b`,
+            'i'
+          );
+          const epMatch = candidates.find((c) => epRe.test(c.text));
+          if (epMatch) chosen = epMatch.url;
+        }
+        if (chosen) {
+          return loadExtractor(chosen, session, opts);
         }
       } catch (_err) {
         return [];
