@@ -2,6 +2,10 @@
 
 **100% Direct HTTP/HTTPS & HLS Stream Addon for Stremio & Nuvio — Zero Torrents / Zero P2P.**
 
+- **Live Configurator UI:** https://1clickstream.vercel.app/configure
+- **Direct Manifest URL:** `https://1clickstream.vercel.app/manifest.json`
+- **1-Click Stremio Install:** `stremio://1clickstream.vercel.app/manifest.json`
+
 `1clickstream` is a full-featured, security-hardened direct-stream aggregation engine built on the Nuvio Streams architecture. When you click any movie or series episode, `1clickstream` fans out across **16+ direct cloud APIs, HLS players, anime sources, and link-unwrapping scrapers** in parallel—returning ready-to-play MP4, MKV, and `.m3u8` links without torrents or paid debrid requirements.
 
 ---
