@@ -171,7 +171,15 @@ async function resolveShortenerToDirectCdn(rawUrl, session, validateFn = null) {
     });
   }
 
-  return isSafePublicUrl(current) ? current : null;
+  if (
+    /\.(?:mkv|mp4|m3u8|webm|avi)(?:\?|$)/i.test(current) ||
+    /workers\.dev|\.r2\.dev|video-leech|video-seed|workerseed|pixeldrain/i.test(
+      current
+    )
+  ) {
+    return isSafePublicUrl(current) ? current : null;
+  }
+  return null;
 }
 
 // ============================================================================

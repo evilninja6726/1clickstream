@@ -11,6 +11,12 @@ const {
 const { parseMasterM3U8 } = require('../utils/decoders');
 
 const DEFAULT_BASEDOM = 'https://cloudnestra.com';
+const VIDSRC_MIRRORS = [
+  'https://vidsrc.in',
+  'https://vidsrc.pm',
+  'https://vidsrc.net',
+  'https://vidsrc.xyz'
+];
 
 function getVidsrcProxy() {
   return process.env.VIDSRC_PROXY_URL || '';
@@ -25,21 +31,34 @@ async function getStreams(ctx) {
   if (!ctx || !ctx.imdbId) return [];
   const proxy = getVidsrcProxy();
 
-  const embedUrl =
-    ctx.type === 'series' && ctx.season && ctx.episode
-      ? `https://vidsrc.xyz/embed/tv/${encodeURIComponent(ctx.imdbId)}/${Number(
-          ctx.season
-        )}-${Number(ctx.episode)}`
-      : `https://vidsrc.xyz/embed/movie/${encodeURIComponent(ctx.imdbId)}`;
-
   try {
-    const embedRes = await axios.get(applyProxyUrl(embedUrl, proxy), {
-      timeout: 12000,
-      headers: {
-        'User-Agent': DEFAULT_USER_AGENT,
-        Referer: 'https://vidsrc.xyz/'
+    let embedRes = null;
+    let embedUrl = '';
+    for (const mirror of VIDSRC_MIRRORS) {
+      const candidateUrl =
+        ctx.type === 'series' && ctx.season && ctx.episode
+          ? `${mirror}/embed/tv/${encodeURIComponent(ctx.imdbId)}/${Number(
+              ctx.season
+            )}-${Number(ctx.episode)}`
+          : `${mirror}/embed/movie/${encodeURIComponent(ctx.imdbId)}`;
+      try {
+        const r = await axios.get(applyProxyUrl(candidateUrl, proxy), {
+          timeout: 8000,
+          headers: {
+            'User-Agent': DEFAULT_USER_AGENT,
+            Referer: `${mirror}/`
+          }
+        });
+        if (r.status === 200 && r.data && String(r.data).includes('<iframe')) {
+          embedRes = r;
+          embedUrl = candidateUrl;
+          break;
+        }
+      } catch (_e) {
+        // Try next active VidSrc mirror
       }
-    });
+    }
+    if (!embedRes) return [];
 
     const $ = cheerio.load(String(embedRes.data || ''));
     const rawIframeSrc = $('iframe#player_iframe, iframe').first().attr('src');

@@ -111,7 +111,9 @@ async function getStreams(ctx) {
       // Movie qualities live under <h4> headings
       $('h4').each((_i, h4) => {
         const heading = $(h4).text().replace(/\s+/g, ' ').trim();
-        if (/\.zip\b/i.test(heading)) return;
+        if (!/2160p|1080p|720p|480p|4k/i.test(heading) || /\.zip\b/i.test(heading)) {
+          return;
+        }
         const nextBlock = $(h4).next('p, div');
         nextBlock.find('a[href]').each((_j, a) => {
           const href = $(a).attr('href');
