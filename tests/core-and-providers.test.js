@@ -333,3 +333,42 @@ test('Pure decoders, MovieBox signer, M3U8 parser, and provider matchers work ac
   assert.equal(rezka.length, 3);
   assert.equal(rezka[0].quality, '1080p');
 });
+
+test('TMDB API key pool rotates and automatically fails over on 401/429', async () => {
+  const { convertImdbToTmdb, getTmdbApiKeys } = require('../providers/Showbox');
+  const prevKeys = process.env.TMDB_API_KEYS;
+  const prevKey = process.env.TMDB_API_KEY;
+  process.env.TMDB_API_KEYS =
+    'deadkey0000000000000000000000001,ratelimited00000000000000000002,healthykey0000000000000000000003';
+  process.env.TMDB_API_KEY = '';
+
+  try {
+    const pool = getTmdbApiKeys();
+    assert.equal(pool.length, 3);
+
+    const tried = [];
+    const mockHttpGet = async (_url, cfg) => {
+      const k = cfg.params.api_key;
+      tried.push(k);
+      if (k.startsWith('deadkey')) return { status: 401, data: {} };
+      if (k.startsWith('ratelimited')) return { status: 429, data: {} };
+      return {
+        status: 200,
+        data: {
+          movie_results: [
+            { id: 27205, title: 'Inception', release_date: '2010-07-16' }
+          ]
+        }
+      };
+    };
+
+    const resolved = await convertImdbToTmdb('tt1375666', 'movie', mockHttpGet);
+    assert.equal(resolved.tmdbId, '27205');
+    assert.equal(resolved.title, 'Inception');
+    assert.equal(resolved.year, '2010');
+    assert.ok(tried.some((k) => k.startsWith('healthykey')));
+  } finally {
+    process.env.TMDB_API_KEYS = prevKeys || '';
+    process.env.TMDB_API_KEY = prevKey || '';
+  }
+});

@@ -143,78 +143,157 @@ async function selectBestCookie(cookiesInput = []) {
   return working.length > 0 ? working[0].cookie : normalized[0];
 }
 
+let tmdbPoolCursor = 0;
+const tmdbKeyCooldownUntil = new Map();
+const TMDB_RATE_LIMIT_COOLDOWN_MS = 60 * 1000;
+const TMDB_AUTH_FAIL_COOLDOWN_MS = 60 * 60 * 1000;
+
+/**
+ * Parses `TMDB_API_KEYS` and/or `TMDB_API_KEY` (supports single key, comma-separated list,
+ * or JSON array) into a deduplicated rotation pool.
+ */
+function getTmdbApiKeys() {
+  const rawSources = [process.env.TMDB_API_KEYS, process.env.TMDB_API_KEY].filter(
+    Boolean
+  );
+  const keys = [];
+
+  for (const raw of rawSources) {
+    const trimmed = String(raw).trim();
+    if (!trimmed || trimmed === 'your_tmdb_api_key_here') continue;
+
+    if (trimmed.startsWith('[')) {
+      try {
+        const arr = JSON.parse(trimmed);
+        if (Array.isArray(arr)) {
+          keys.push(...arr.map((k) => String(k || '').trim()));
+          continue;
+        }
+      } catch (_e) {
+        // Fall through to CSV split
+      }
+    }
+
+    keys.push(...trimmed.split(',').map((k) => k.trim()));
+  }
+
+  return Array.from(new Set(keys.filter((k) => /^[a-zA-Z0-9]{16,64}$/.test(k))));
+}
+
+/**
+ * Executes a TMDB GET call using round-robin key rotation with automatic failover
+ * across the `TMDB_API_KEYS` pool on HTTP 401 (revoked), HTTP 429 (rate-limited), or network errors.
+ */
+async function requestTmdbWithFailover(endpointPath, extraParams = {}, httpGet = axios.get) {
+  const pool = getTmdbApiKeys();
+  if (pool.length === 0) return null;
+
+  const now = Date.now();
+  const startIdx = tmdbPoolCursor % pool.length;
+  tmdbPoolCursor = (tmdbPoolCursor + 1) % pool.length;
+
+  const ordered = [];
+  const coolingDown = [];
+  for (let i = 0; i < pool.length; i++) {
+    const key = pool[(startIdx + i) % pool.length];
+    const until = tmdbKeyCooldownUntil.get(key) || 0;
+    if (now >= until) {
+      ordered.push(key);
+    } else {
+      coolingDown.push(key);
+    }
+  }
+  const candidates = ordered.length > 0 ? ordered : coolingDown;
+  const url = `${TMDB_API_BASE}/${endpointPath.replace(/^\/+/, '')}`;
+
+  for (const apiKey of candidates) {
+    try {
+      const res = await httpGet(url, {
+        params: { ...extraParams, api_key: apiKey },
+        timeout: 10000,
+        headers: { 'User-Agent': DEFAULT_USER_AGENT },
+        validateStatus: () => true
+      });
+
+      if (res.status === 200 && res.data) {
+        return res.data;
+      }
+      if (res.status === 401 || res.status === 403) {
+        tmdbKeyCooldownUntil.set(apiKey, Date.now() + TMDB_AUTH_FAIL_COOLDOWN_MS);
+        continue;
+      }
+      if (res.status === 429) {
+        tmdbKeyCooldownUntil.set(apiKey, Date.now() + TMDB_RATE_LIMIT_COOLDOWN_MS);
+        continue;
+      }
+    } catch (_err) {
+      // Try next key in pool
+    }
+  }
+
+  return null;
+}
+
 /**
  * Converts an IMDb ID (`tt1375666`) into TMDB metadata (`{ tmdbId, imdbId, title, originalTitle, year, type }`)
  * via TMDB `/find/{imdbId}?external_source=imdb_id`, strictly respecting `expectedType` (`movie` vs `tv`).
  */
-async function convertImdbToTmdb(imdbId, expectedType = 'movie') {
-  const apiKey = process.env.TMDB_API_KEY;
-  if (!imdbId || !apiKey) return null;
+async function convertImdbToTmdb(imdbId, expectedType = 'movie', httpGet = axios.get) {
+  if (!imdbId) return null;
 
-  try {
-    const url = `${TMDB_API_BASE}/find/${encodeURIComponent(imdbId)}`;
-    const res = await axios.get(url, {
-      params: { api_key: apiKey, external_source: 'imdb_id' },
-      timeout: 10000,
-      headers: { 'User-Agent': DEFAULT_USER_AGENT }
-    });
+  const data = await requestTmdbWithFailover(
+    `find/${encodeURIComponent(imdbId)}`,
+    { external_source: 'imdb_id' },
+    httpGet
+  );
+  if (!data) return null;
 
-    const data = res.data || {};
-    const wantTv = expectedType === 'tv' || expectedType === 'series';
-    const primaryBucket = wantTv ? data.tv_results : data.movie_results;
-    const secondaryBucket = wantTv ? data.movie_results : data.tv_results;
-    const hit =
-      (Array.isArray(primaryBucket) && primaryBucket[0]) ||
-      (Array.isArray(secondaryBucket) && secondaryBucket[0]);
+  const wantTv = expectedType === 'tv' || expectedType === 'series';
+  const primaryBucket = wantTv ? data.tv_results : data.movie_results;
+  const secondaryBucket = wantTv ? data.movie_results : data.tv_results;
+  const hit =
+    (Array.isArray(primaryBucket) && primaryBucket[0]) ||
+    (Array.isArray(secondaryBucket) && secondaryBucket[0]);
 
-    if (!hit || !hit.id) return null;
+  if (!hit || !hit.id) return null;
 
-    const rawDate = hit.release_date || hit.first_air_date || '';
-    const year = rawDate ? String(rawDate).slice(0, 4) : '';
+  const rawDate = hit.release_date || hit.first_air_date || '';
+  const year = rawDate ? String(rawDate).slice(0, 4) : '';
 
-    return {
-      tmdbId: String(hit.id),
-      imdbId,
-      title: hit.title || hit.name || '',
-      originalTitle: hit.original_title || hit.original_name || hit.title || hit.name || '',
-      year,
-      type: wantTv ? 'tv' : 'movie'
-    };
-  } catch (_err) {
-    return null;
-  }
+  return {
+    tmdbId: String(hit.id),
+    imdbId,
+    title: hit.title || hit.name || '',
+    originalTitle: hit.original_title || hit.original_name || hit.title || hit.name || '',
+    year,
+    type: wantTv ? 'tv' : 'movie'
+  };
 }
 
 /**
  * Fetches TMDB title/year/IMDb metadata directly when Stremio supplies a `tmdb:12345` ID.
  */
-async function fetchTmdbMetadata(tmdbId, expectedType = 'movie') {
-  const apiKey = process.env.TMDB_API_KEY;
-  if (!tmdbId || !apiKey) return { tmdbId: String(tmdbId || '') };
+async function fetchTmdbMetadata(tmdbId, expectedType = 'movie', httpGet = axios.get) {
+  if (!tmdbId) return { tmdbId: '' };
+  if (getTmdbApiKeys().length === 0) return { tmdbId: String(tmdbId) };
 
   const mediaEndpoint = expectedType === 'tv' || expectedType === 'series' ? 'tv' : 'movie';
-  try {
-    const res = await axios.get(
-      `${TMDB_API_BASE}/${mediaEndpoint}/${encodeURIComponent(tmdbId)}`,
-      {
-        params: { api_key: apiKey, append_to_response: 'external_ids' },
-        timeout: 10000,
-        headers: { 'User-Agent': DEFAULT_USER_AGENT }
-      }
-    );
-    const d = res.data || {};
-    const rawDate = d.release_date || d.first_air_date || '';
-    return {
-      tmdbId: String(d.id || tmdbId),
-      imdbId: (d.external_ids && d.external_ids.imdb_id) || d.imdb_id || null,
-      title: d.title || d.name || '',
-      originalTitle: d.original_title || d.original_name || d.title || d.name || '',
-      year: rawDate ? String(rawDate).slice(0, 4) : '',
-      type: mediaEndpoint
-    };
-  } catch (_err) {
-    return { tmdbId: String(tmdbId) };
-  }
+  const d = await requestTmdbWithFailover(
+    `${mediaEndpoint}/${encodeURIComponent(tmdbId)}`,
+    { append_to_response: 'external_ids' },
+    httpGet
+  );
+  if (!d) return { tmdbId: String(tmdbId) };
+
+  const rawDate = d.release_date || d.first_air_date || '';
+  return {
+    tmdbId: String(d.id || tmdbId),
+    imdbId: (d.external_ids && d.external_ids.imdb_id) || d.imdb_id || null,
+    title: d.title || d.name || '',
+    originalTitle: d.original_title || d.original_name || d.title || d.name || '',
+    year: rawDate ? String(rawDate).slice(0, 4) : '',
+    type: mediaEndpoint
+  };
 }
 
 function qualityNumericRank(stream) {
@@ -403,6 +482,8 @@ module.exports = {
   getStreamsFromTmdbId,
   convertImdbToTmdb,
   fetchTmdbMetadata,
+  getTmdbApiKeys,
+  requestTmdbWithFailover,
   sortStreamsByQuality,
   extractCodecDetails,
   selectBestCookie,
