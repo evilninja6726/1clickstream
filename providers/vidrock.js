@@ -91,7 +91,9 @@ async function getStreams(ctx) {
       const streamUrl = decryptVidRockUrl(entry.url);
       if (!streamUrl || !isSafePublicUrl(streamUrl)) continue;
 
-      const quality = detectQualityLabel(entry.quality || serverName || '1080p');
+      const quality = detectQualityLabel(
+        `${entry.quality || ''} ${serverName || ''} ${streamUrl}`
+      );
       streams.push({
         name: `VidRock ${quality === 'Auto' ? '1080p' : quality}`,
         title: `${ctx.title} — ${serverName}`,

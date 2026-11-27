@@ -463,3 +463,64 @@ test('Castle AES-128-CBC, VidRock AES-256-GCM, and MovieBlast HMAC-SHA256 helper
   const signed = generateSignedUrl('https://cdn.cloud-mb.xyz/movies/rrr-1080p.mp4');
   assert.match(signed, /^https:\/\/cdn\.cloud-mb\.xyz\/movies\/rrr-1080p\.mp4\?verify=\d+-.+$/);
 });
+
+test('StreamProxy signs header-locked streams, rewrites M3U8 manifests, and clamps Range headers', () => {
+  const {
+    buildSignedStreamProxyUrl,
+    wrapStreamWithProxyIfNeeded,
+    verifyAndDecodeProxyParams,
+    rewriteM3u8Playlist,
+    clampRangeHeader
+  } = require('../utils/streamProxy');
+  const { detectQualityLabel } = require('../utils/decoders');
+
+  // Bare resolution keys from VidLink map cleanly
+  assert.equal(detectQualityLabel('1080'), '1080p');
+  assert.equal(detectQualityLabel('720'), '720p');
+  assert.equal(detectQualityLabel('360'), '360p');
+
+  // Headerless stream stays direct
+  const direct = wrapStreamWithProxyIfNeeded(
+    { name: 'DesiFlix 1080p', url: 'https://fyvio.songoku.qzz.io/dl/file.mkv' },
+    'https://1clickstream.vercel.app'
+  );
+  assert.equal(direct.url, 'https://fyvio.songoku.qzz.io/dl/file.mkv');
+
+  // Header-locked stream is wrapped & verified
+  const wrapped = wrapStreamWithProxyIfNeeded(
+    {
+      name: 'VidLink 1080p',
+      url: 'https://bcdn.hakunaymatata.com/resource/video.mp4?sign=1',
+      headers: { Referer: 'https://vidlink.pro/', Origin: 'https://vidlink.pro' },
+      behaviorHints: { notWebReady: true }
+    },
+    'https://1clickstream.vercel.app'
+  );
+  assert.match(wrapped.url, /^https:\/\/1clickstream\.vercel\.app\/api\/proxy-stream\/[a-f0-9]{24}\/.+\/stream\.mp4$/);
+  assert.equal(wrapped.behaviorHints.notWebReady, undefined);
+
+  const parts = new URL(wrapped.url).pathname.split('/').filter(Boolean);
+  const decoded = verifyAndDecodeProxyParams(parts[2], parts[3]);
+  assert.equal(decoded.url, 'https://bcdn.hakunaymatata.com/resource/video.mp4?sign=1');
+  assert.equal(decoded.headers.Referer, 'https://vidlink.pro/');
+
+  // M3U8 segment & key URI rewriting
+  const m3u8 = [
+    '#EXTM3U',
+    '#EXT-X-KEY:METHOD=AES-128,URI="key.bin"',
+    '#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1920x1080',
+    '1080p/seg0.ts'
+  ].join('\n');
+  const rewritten = rewriteM3u8Playlist(
+    m3u8,
+    'https://cdn.vidrock.net/hls/master.m3u8',
+    { Referer: 'https://vidrock.net/' },
+    'https://1clickstream.vercel.app'
+  );
+  assert.match(rewritten, /URI="https:\/\/1clickstream\.vercel\.app\/api\/proxy-stream\/.+\/segment\.bin"/);
+  assert.match(rewritten, /https:\/\/1clickstream\.vercel\.app\/api\/proxy-stream\/.+\/segment\.ts/);
+
+  // Range clamping for Vercel 4.5MB limit
+  assert.equal(clampRangeHeader('bytes=0-', 3145728), 'bytes=0-3145727');
+  assert.equal(clampRangeHeader('bytes=0-65535', 3145728), 'bytes=0-65535');
+});

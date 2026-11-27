@@ -309,14 +309,14 @@ function formatBytes(bytes) {
 }
 
 function detectQualityLabel(text) {
-  const s = String(text || '').toLowerCase();
+  const s = String(text || '').toLowerCase().trim();
   if (/\borg\b|original/i.test(s)) return 'ORG';
-  if (/2160p|4k|uhd/i.test(s)) return '2160p';
-  if (/1440p|2k/i.test(s)) return '1440p';
-  if (/1080p|fhd|full[\s._-]*hd/i.test(s)) return '1080p';
-  if (/720p|\bhd\b/i.test(s)) return '720p';
-  if (/480p|\bsd\b/i.test(s)) return '480p';
-  if (/360p/i.test(s)) return '360p';
+  if (/\b2160p?\b|4k|uhd/i.test(s)) return '2160p';
+  if (/\b1440p?\b|2k/i.test(s)) return '1440p';
+  if (/\b1080p?\b|fhd|full[\s._-]*hd/i.test(s)) return '1080p';
+  if (/\b720p?\b|\bhd\b/i.test(s)) return '720p';
+  if (/\b480p?\b|\bsd\b/i.test(s)) return '480p';
+  if (/\b360p?\b/i.test(s)) return '360p';
   if (/camrip|hdcam|\bcam\b/i.test(s)) return 'CAM';
   return 'Auto';
 }

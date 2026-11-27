@@ -61,18 +61,22 @@ async function getStreams(ctx) {
       for (const [qKey, qVal] of Object.entries(data.stream.qualities)) {
         if (qVal && isSafePublicUrl(qVal.url)) {
           const quality = detectQualityLabel(qKey);
+          // hakunaymatata (MovieBox CDN) requires a mobile/player User-Agent without browser Referer -> 206 Partial Content
+          const streamHeaders = /hakunaymatata\.com/i.test(qVal.url)
+            ? { 'User-Agent': 'okhttp/4.12.0' }
+            : VIDLINK_HEADERS;
           streams.push({
             name: `VidLink ${quality}`,
             title: `${ctx.title} — Direct ${quality}`,
             url: qVal.url,
             quality,
-            codecs: ['H.264'],
+            codecs: /h265|hevc/i.test(qVal.url) ? ['H.265'] : ['H.264'],
             provider: 'VidLink',
             subtitles,
-            headers: VIDLINK_HEADERS,
+            headers: streamHeaders,
             behaviorHints: {
               notWebReady: true,
-              proxyHeaders: { request: VIDLINK_HEADERS }
+              proxyHeaders: { request: streamHeaders }
             }
           });
         }

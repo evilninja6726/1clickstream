@@ -50,12 +50,7 @@ async function getStreams(ctx) {
           quality: quality === 'Auto' ? '1080p' : quality,
           codecs,
           size: sizeStr,
-          provider: 'DesiFlix',
-          headers: {
-            'User-Agent': DEFAULT_USER_AGENT,
-            Referer: `${DESIFLIX_BASE}/`
-          },
-          behaviorHints: { notWebReady: true }
+          provider: 'DesiFlix'
         });
       }
 

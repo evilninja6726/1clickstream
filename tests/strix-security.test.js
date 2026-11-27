@@ -122,4 +122,15 @@ test('Strix PoC 5: Live HTTP Endpoint Hardening (Headers, Oversized Body, Invali
     validateStatus: () => true
   });
   assert.equal(hugeRes.status, 413);
+
+  // Strix PoC 6: Tampered or SSRF-forged /api/proxy-stream payloads rejected with HTTP 403
+  const forgedPayload = Buffer.from(
+    JSON.stringify({ u: 'http://169.254.169.254/latest/meta-data/' }),
+    'utf8'
+  ).toString('base64url');
+  const forgedRes = await axios.get(
+    `${base}/api/proxy-stream/000000000000000000000000/${forgedPayload}/stream.mp4`,
+    { validateStatus: () => true }
+  );
+  assert.equal(forgedRes.status, 403);
 });

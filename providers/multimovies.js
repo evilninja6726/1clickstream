@@ -73,8 +73,8 @@ async function getStreams(ctx) {
 
       if (!isSafePublicUrl(rawUrl)) return;
       if (
-        (/\/embed\/|\/e\//i.test(rawUrl) || /vidbolt|modiplay|iqsmartgames/i.test(rawUrl)) &&
-        !/\.(?:m3u8|mp4|mkv)(?:[?#]|$)/i.test(rawUrl)
+        !/\.(?:m3u8|mp4|mkv)(?:[?#]|$)/i.test(rawUrl) &&
+        !/\/hls\/|\/playlist\/|\/dl\/|pixeldrain|r2\.dev|workers\.dev/i.test(rawUrl)
       ) {
         return;
       }

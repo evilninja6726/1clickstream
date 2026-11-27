@@ -36,7 +36,7 @@ function debugLog(...args) {
 
 async function getVerifiedMoviesModDomain() {
   const candidate = await getProviderDomain('moviesmod');
-  const alive = await verifyDomain(candidate, 4000);
+  const alive = await verifyDomain(candidate, 2500);
   return alive ? candidate : DEFAULT_DOMAINS.moviesmod;
 }
 
@@ -49,7 +49,8 @@ async function getStreams(ctx) {
   if (!ctx || !ctx.title) return [];
 
   const session = createProxiedSession({
-    proxyUrl: process.env.MOVIESMOD_PROXY_URL || ''
+    proxyUrl: process.env.MOVIESMOD_PROXY_URL || '',
+    timeoutMs: 4500
   });
 
   try {

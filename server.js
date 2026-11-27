@@ -21,6 +21,7 @@ const {
   getRequestConfig
 } = require('./utils/requestContext');
 const { DEFAULT_USER_AGENT } = require('./utils/httpClient');
+const { handleStreamProxyRequest } = require('./utils/streamProxy');
 
 const SENSITIVE_KEYS = new Set(['cookie', 'cookies', 'scraper_api_key']);
 const ALLOWED_CONFIG_KEYS = new Set([
@@ -280,6 +281,15 @@ function createApp() {
   // 1. Config Extraction + Secret Masking
   app.use((req, _res, next) => {
     req.userConfig = parsePathAndQueryConfig(req.originalUrl || req.url, req.query);
+    const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+      .split(',')[0]
+      .trim();
+    const host = String(req.headers['x-forwarded-host'] || req.get('host') || '')
+      .split(',')[0]
+      .trim();
+    req.userConfig._publicOrigin =
+      process.env.PUBLIC_BASE_URL ||
+      (host ? `${proto}://${host}` : baseManifest.homepage);
     if (
       process.env.DEBUG === 'true' &&
       Object.keys(req.userConfig).length > 0
@@ -494,6 +504,10 @@ function createApp() {
     global.usedRegionFallback = false;
     res.json(statusPayload);
   });
+
+  // Signed HLS & Byte-Range Header-Injecting Stream Proxy for Web Players (e.g. FableArc / Stremio Web)
+  app.options('/api/proxy-stream/:sig/:payload/:filename', handleStreamProxyRequest);
+  app.get('/api/proxy-stream/:sig/:payload/:filename', handleStreamProxyRequest);
 
   // External Scraper Worker Endpoint (`GET /api/streams/:provider/:tmdbId`, DeepWiki Page 2.1 & 4)
   app.get('/api/streams/:provider/:tmdbId', async (req, res) => {

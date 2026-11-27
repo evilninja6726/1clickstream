@@ -147,7 +147,7 @@ function applyProxyUrl(targetUrl, proxyConfig) {
 function createProxiedSession(opts = {}) {
   const jar = opts.jar || new CookieJar();
   const proxyUrl = opts.proxyUrl || '';
-  const timeoutMs = opts.timeoutMs || 15000;
+  const timeoutMs = opts.timeoutMs || (process.env.VERCEL ? 6000 : 10000);
   const baseHeaders = {
     'User-Agent': DEFAULT_USER_AGENT,
     Accept:

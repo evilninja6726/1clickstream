@@ -11,9 +11,10 @@ const manifest = require('./manifest.json');
 const { getRequestConfig } = require('./utils/requestContext');
 const { isSafePublicUrl, DEFAULT_USER_AGENT } = require('./utils/httpClient');
 const { sanitizeCacheSegment, resolveSafeCachePath } = require('./utils/redisCache');
+const { wrapStreamWithProxyIfNeeded } = require('./utils/streamProxy');
 
 const STREAM_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes (Layer-1 stream cache)
-const DEFAULT_PROVIDER_TIMEOUT_MS = process.env.VERCEL ? 22000 : 30000;
+const DEFAULT_PROVIDER_TIMEOUT_MS = process.env.VERCEL ? 10500 : 25000;
 
 const ALLOWED_AUDIO_LANG_RE =
   /\b(?:english|eng|dual(?:[\s._-]*audio)?|multi(?:[\s._-]*audio)?|original|hindi|hin|tamil|tam|telugu|tel|malayalam|mal|kannada|kan|bengali|bangla|ben|marathi|mar|punjabi|pan|gujarati|odia|urdu|indian|desi|bollywood|tollywood|kollywood|mollywood|sandalwood)\b/i;
@@ -776,7 +777,18 @@ async function handleStreamRequest({ type, id }, overrides = {}) {
     }
   }
 
-  const sortedStreams = showbox.sortStreamsByQuality(merged);
+  const publicOrigin =
+    userConfig._publicOrigin ||
+    process.env.PUBLIC_BASE_URL ||
+    manifest.homepage ||
+    'https://1clickstream.vercel.app';
+  const sortedStreams = showbox
+    .sortStreamsByQuality(merged)
+    .map((s) =>
+      userConfig.disable_stream_proxy === 'true'
+        ? s
+        : wrapStreamWithProxyIfNeeded(s, publicOrigin)
+    );
 
   // Fire-and-forget anonymous GA4 telemetry
   sendAnalyticsEvent('stream_request', {

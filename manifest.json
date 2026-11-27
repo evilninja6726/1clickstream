@@ -1,6 +1,6 @@
 {
   "id": "org.1clickstream.streams",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "name": "1ClickStream | Direct HTTP Streams",
   "description": "100% Direct HTTP/HTTPS & HLS streams from 34+ English & Indian cloud and web sources (ShowBox/FebBox, Castle, NetMirror, VidLink, Einthusan, VegaMovies, UHDMovies, 4KHDHub & more). Zero P2P/Torrents.",
   "homepage": "https://1clickstream.vercel.app",
