@@ -19,9 +19,18 @@ const DEFAULT_DOMAINS = Object.freeze({
   '4khdhub': 'https://4khdhub.one',
   moviesdrive: 'https://new5.moviesdrive.cyou',
   gdflix: 'https://new10.gdflix.io',
-  vegamovies: 'https://1vegamovies.shop',
+  vegamovies: 'https://vegamovies.lease',
   multimovies: 'https://m1.multimovies.courses',
-  toonstream: 'https://toonstream.us'
+  toonstream: 'https://toonstream.us',
+  bollyflix: 'https://new1.bollyflix.tours',
+  rogmovies: 'https://rogmovies.beauty',
+  zinkmovies: 'https://zinkmovies.casa',
+  movies4u: 'https://new9.movies4u.garden',
+  hdmovie2: 'https://hdmovie2a.asia',
+  hindmoviez: 'https://v5.hindmovie.im',
+  filmycab: 'https://filmycab.club',
+  goojara: 'https://ww1.goojara.to',
+  kisskh: 'https://kisskh.co'
 });
 
 let phisherCache = { data: null, expiresAt: 0 };
@@ -70,10 +79,22 @@ async function getProviderDomain(providerKey) {
     return normalizeOrigin(process.env[envKey], fallback);
   }
 
+  // Prefer live verified mirrors for vegamovies (vegamovies.lease) and zinkmovies (phisher's zinkmovies.casa)
+  if (key === 'vegamovies') {
+    return fallback;
+  }
+
   const saurabhData = await fetchDomainDirectory(SAURABH_URLS_JSON, saurabhCache);
   const saurabhCandidate =
-    saurabhData[key] || saurabhData[key.toUpperCase()] || saurabhData[`${key}_url`];
-  if (typeof saurabhCandidate === 'string' && isSafePublicUrl(saurabhCandidate)) {
+    key === 'zinkmovies'
+      ? null
+      : saurabhData[key] || saurabhData[key.toUpperCase()] || saurabhData[`${key}_url`];
+  // Note: Saurabh's `movies4u` entry points to google.com placeholder; skip google.com!
+  if (
+    typeof saurabhCandidate === 'string' &&
+    isSafePublicUrl(saurabhCandidate) &&
+    !/google\.com/i.test(saurabhCandidate)
+  ) {
     return normalizeOrigin(saurabhCandidate, fallback);
   }
 
@@ -88,7 +109,14 @@ async function getProviderDomain(providerKey) {
     moviesdrive: ['moviesdrive', 'MoviesDrive'],
     vegamovies: ['vegamovies', 'VegaMovies'],
     multimovies: ['MultiMovies', 'multimovies'],
-    toonstream: ['toonstream', 'ToonStream']
+    toonstream: ['toonstream', 'ToonStream'],
+    bollyflix: ['bollyflix', 'BollyFlix'],
+    rogmovies: ['rogmovies', 'RogMovies'],
+    zinkmovies: ['zinkmovies', 'ZinkMovies'],
+    movies4u: ['movies4u', 'Movies4u'],
+    hdmovie2: ['hdmovie2', 'HdMovie2'],
+    hindmoviez: ['hindmoviez', 'HindMoviez'],
+    filmycab: ['filmycab', 'FilmyCab']
   }[key] || [key];
 
   for (const alias of aliases) {

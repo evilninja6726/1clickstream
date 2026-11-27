@@ -375,10 +375,10 @@ test('TMDB API key pool rotates and automatically fails over on 401/429', async 
   }
 });
 
-test('loadProviderRegistry registers all 34 English & Indian direct HTTP/HLS providers', () => {
+test('loadProviderRegistry registers all 43 English & Indian direct HTTP/HLS providers', () => {
   const registry = loadProviderRegistry();
   const keys = Object.keys(registry);
-  assert.equal(keys.length, 34);
+  assert.equal(keys.length, 43);
   const expectedNew = [
     'castle',
     'netmirror',
@@ -397,7 +397,16 @@ test('loadProviderRegistry registers all 34 English & Indian direct HTTP/HLS pro
     'dvdplay',
     'mallumv',
     'toonstream',
-    'puretoons'
+    'puretoons',
+    'bollyflix',
+    'rogmovies',
+    'zinkmovies',
+    'movies4u',
+    'hdmovie2',
+    'hindmoviez',
+    'filmycab',
+    'goojara',
+    'kisskh'
   ];
   for (const k of expectedNew) {
     assert.ok(registry[k], `Missing provider ${k}`);

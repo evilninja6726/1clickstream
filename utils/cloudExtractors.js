@@ -217,7 +217,8 @@ async function resolveHubCloud10Gbps(tenGbpsUrl, refererUrl, session) {
     if (!isSafePublicUrl(current)) return null;
     try {
       const parsedCur = new URL(current);
-      const embeddedLink = parsedCur.searchParams.get('link');
+      const embeddedLink =
+        parsedCur.searchParams.get('link') || parsedCur.searchParams.get('url');
       if (embeddedLink && isSafePublicUrl(embeddedLink)) {
         return embeddedLink;
       }
@@ -233,7 +234,8 @@ async function resolveHubCloud10Gbps(tenGbpsUrl, refererUrl, session) {
         const nextUrl = safeResolveUrl(loc, current);
         if (!nextUrl) return null;
         const parsedNext = new URL(nextUrl);
-        const linkParam = parsedNext.searchParams.get('link');
+        const linkParam =
+          parsedNext.searchParams.get('link') || parsedNext.searchParams.get('url');
         if (linkParam && isSafePublicUrl(linkParam)) {
           return linkParam;
         }
@@ -250,6 +252,69 @@ async function resolveHubCloud10Gbps(tenGbpsUrl, refererUrl, session) {
     }
   }
   return null;
+}
+
+/**
+ * Unwraps FastDL (`fastdl.beer/embed?download=...`, `dl.fastdlserver.site/?id=...`, `fast-dl`)
+ * either from inline `var reurl = "...link=https://..."` or by delegating redirected GDFlix pages.
+ */
+async function extractFastDl(urlStr, session, refererUrl = '') {
+  if (!isSafePublicUrl(urlStr)) return [];
+  try {
+    const res = await session.get(urlStr, {
+      headers: refererUrl ? { Referer: refererUrl } : {}
+    });
+    const html = String(res.data || '');
+    const finalUrl =
+      (res.request && res.request.res && res.request.res.responseUrl) || urlStr;
+
+    const reurlMatch = html.match(/var\s+reurl\s*=\s*["']([^"']+)["']/i);
+    if (reurlMatch && reurlMatch[1]) {
+      let candidate = reurlMatch[1];
+      try {
+        const u = new URL(candidate, finalUrl);
+        candidate = u.searchParams.get('link') || u.searchParams.get('url') || candidate;
+      } catch (_e) {
+        if (candidate.includes('link=')) {
+          candidate = candidate.split('link=').pop();
+        }
+      }
+      try {
+        candidate = decodeURIComponent(candidate.trim());
+      } catch (_e) {}
+      if (isSafePublicUrl(candidate)) {
+        return [{ url: candidate, sourceType: 'FastDL', host: 'FastDL' }];
+      }
+    }
+
+    if (/gdflix|gdlink|instadl\.rest|fastdlserver/i.test(`${finalUrl} ${html}`)) {
+      const $ = cheerio.load(html);
+      const out = [];
+      const tasks = [];
+      $('a[href]').each((_i, el) => {
+        const text = $(el).text().replace(/\s+/g, ' ').trim();
+        const fullHref = safeResolveUrl($(el).attr('href'), finalUrl);
+        if (!fullHref || fullHref.includes('/login')) return;
+        if (/instant\s*dl|instadl\.rest/i.test(`${text} ${fullHref}`)) {
+          tasks.push(
+            resolveHubCloud10Gbps(fullHref, finalUrl, session).then((u) => {
+              if (u) out.push({ url: u, sourceType: 'Instant10Gbps', host: 'GDFlix' });
+            })
+          );
+        } else if (/pixeldrain/i.test(`${text} ${fullHref}`)) {
+          const pd = extractPixelDrain(fullHref);
+          if (pd) out.push({ url: pd, sourceType: 'PixelDrain', host: 'Pixeldrain' });
+        } else if (/cloud\s*download|direct\s*dl/i.test(text)) {
+          out.push({ url: fullHref, sourceType: 'GDFlix', host: 'GDFlix' });
+        }
+      });
+      if (tasks.length > 0) await Promise.allSettled(tasks);
+      return out;
+    }
+  } catch (_err) {
+    // Ignore
+  }
+  return [];
 }
 
 async function verifyPixelDrainAlive(pdUrl, session) {
@@ -276,10 +341,41 @@ async function extractHubCloud(urlStr, session, opts = {}) {
   const results = [];
 
   try {
-    const res1 = await session.get(urlStr);
+    // Support HubCloud's `search-recover.php?from_ac=...&q=<base64>` JSON file resolver (used by ZinkMovies)
+    let resolvedEntryUrl = urlStr;
+    if (/search-recover\.php/i.test(urlStr)) {
+      try {
+        const parsedSr = new URL(urlStr);
+        const fromAc = parsedSr.searchParams.get('from_ac') || '';
+        const qB64 = parsedSr.searchParams.get('q') || '';
+        const qPlain = safeBase64Decode(qB64.replace(/-/g, '+').replace(/_/g, '/')).trim();
+        if (fromAc && qPlain) {
+          const apiParams = new URLSearchParams({
+            api: 'search',
+            q: qPlain,
+            page: '1',
+            from_ac: fromAc
+          });
+          const srRes = await session.get(
+            `${parsedSr.origin}${parsedSr.pathname}?${apiParams.toString()}`,
+            { headers: { Accept: 'application/json', Referer: urlStr } }
+          );
+          const srData =
+            typeof srRes.data === 'string' ? JSON.parse(srRes.data) : srRes.data;
+          const firstHit = srData && Array.isArray(srData.hits) && srData.hits[0];
+          if (firstHit && isSafePublicUrl(firstHit.url)) {
+            resolvedEntryUrl = firstHit.url;
+          }
+        }
+      } catch (_srErr) {
+        // Fall back to direct GET
+      }
+    }
+
+    const res1 = await session.get(resolvedEntryUrl);
     let html = String(res1.data || '');
     let $ = cheerio.load(html);
-    let currentUrl = urlStr;
+    let currentUrl = resolvedEntryUrl;
 
     // Follow intermediate "Generate Direct Download Link" button if present
     const genHref = $(
@@ -360,20 +456,41 @@ async function extractGdFlix(urlStr, session) {
 
   try {
     const res = await session.get(urlStr);
+    const finalUrl =
+      (res.request && res.request.res && res.request.res.responseUrl) || urlStr;
     const $ = cheerio.load(String(res.data || ''));
+    const tasks = [];
 
     $('a[href]').each((_i, el) => {
       const text = $(el).text().replace(/\s+/g, ' ').trim();
-      const fullHref = safeResolveUrl($(el).attr('href'), urlStr);
-      if (!fullHref) return;
+      const fullHref = safeResolveUrl($(el).attr('href'), finalUrl);
+      if (!fullHref || fullHref.includes('/login')) return;
 
-      if (/pixeldrain/i.test(text) || /pixeldrain/i.test(fullHref)) {
+      if (/instant\s*dl|instadl\.rest/i.test(`${text} ${fullHref}`)) {
+        tasks.push(
+          resolveHubCloud10Gbps(fullHref, finalUrl, session).then((u) => {
+            if (u) results.push({ url: u, sourceType: 'Instant10Gbps', host: 'GDFlix' });
+          })
+        );
+      } else if (/pixeldrain/i.test(text) || /pixeldrain/i.test(fullHref)) {
         const pd = extractPixelDrain(fullHref);
-        if (pd) results.push({ url: pd, sourceType: 'PixelDrain', host: 'Pixeldrain' });
-      } else if (/cloud\s*download|r2|direct\s*dl|instant\s*dl/i.test(text)) {
+        if (pd) {
+          tasks.push(
+            verifyPixelDrainAlive(pd, session).then((alive) => {
+              if (alive) {
+                results.push({ url: pd, sourceType: 'PixelDrain', host: 'Pixeldrain' });
+              }
+            })
+          );
+        }
+      } else if (/cloud\s*download|r2|direct\s*dl/i.test(text)) {
         results.push({ url: fullHref, sourceType: 'GDFlix', host: 'GDFlix' });
       }
     });
+
+    if (tasks.length > 0) {
+      await Promise.allSettled(tasks);
+    }
   } catch (_err) {
     // Ignore upstream error
   }
@@ -419,8 +536,11 @@ async function loadExtractor(urlStr, session, opts = {}) {
     const pd = extractPixelDrain(urlStr);
     return pd ? [{ url: pd, sourceType: 'PixelDrain', host: 'Pixeldrain' }] : [];
   }
-  if (lower.includes('gdflix') || lower.includes('gdlink')) {
+  if (lower.includes('gdflix') || lower.includes('gdlink') || lower.includes('fastdlserver')) {
     return extractGdFlix(urlStr, session);
+  }
+  if (lower.includes('fastdl') || lower.includes('fast-dl')) {
+    return extractFastDl(urlStr, session, opts.referer || '');
   }
   if (lower.includes('streamtape')) {
     return extractStreamTape(urlStr, session);
@@ -479,6 +599,7 @@ module.exports = {
   extractBuzzServer,
   extractHubCloud,
   extractGdFlix,
+  extractFastDl,
   extractStreamTape,
   loadExtractor
 };

@@ -6,18 +6,18 @@
 - **Direct Manifest URL:** `https://1clickstream.vercel.app/manifest.json`
 - **1-Click Stremio Install:** `stremio://1clickstream.vercel.app/manifest.json`
 
-`1clickstream` is a full-featured, security-hardened direct-stream aggregation engine built on the Nuvio Streams architecture. When you click any movie or series episode, `1clickstream` fans out across **34+ direct cloud APIs, HLS players, Indian regional sources, anime sources, and link-unwrapping scrapers** in parallel—returning ready-to-play MP4, MKV, and `.m3u8` links strictly in **English and Indian languages** without torrents or paid debrid requirements.
+`1clickstream` is a full-featured, security-hardened direct-stream aggregation engine built on the Nuvio Streams architecture. When you click any movie or series episode, `1clickstream` fans out across **43+ direct cloud APIs, HLS players, Indian regional sources, anime sources, and link-unwrapping scrapers** in parallel—returning ready-to-play MP4, MKV, and `.m3u8` links strictly in **English and Indian languages** without torrents or paid debrid requirements.
 
 ---
 
 ## Key Features
 
-- **34+ Parallel Direct HTTP / HLS Providers (English & Indian Languages Only):**
+- **43+ Parallel Direct HTTP / HLS Providers (English & Indian Languages Only):**
   - **Cloud Bridge:** `ShowBox / FebBox` (4K, Dolby Vision, HDR10+, Atmos, TrueHD, multi-cookie 100 GB/month quota pool)
-  - **Direct Mobile & OTT APIs:** `Castle` (EN + Hindi/Tamil/Telugu/Malayalam/Kannada), `NetMirror` (Netflix/PrimeVideo/Hotstar OTT), `DooFlix`, `StreamFlix`, `MovieBlast` (HMAC-SHA256 signed EN/HI/TE), `MovieBox` (HMAC-MD5 signed), `DahmerMovies` (raw 4K/1080p MKV/MP4)
-  - **Encrypted HLS & Direct Web Players:** `VidLink`, `VidRock` (AES-256-GCM), `Vidnest` (EN/HI), `PlayIMDb` (EN/HI), `VidZee`, `MP4Hydra`, `Vixsrc` (with Wyzie subtitles), `SoaperTV`, `VidSrc`, `HDRezka`
-  - **Indian Regional & Dual-Audio Specialists:** `Einthusan` (Hindi, Tamil, Telugu, Malayalam, Kannada, Bengali, Marathi, Punjabi), `DesiFlix`, `VegaMovies`, `MultiMovies`, `DVDPlay` (Malayalam/Tamil/Hindi), `MalluMV` (Malayalam/Tamil/Telugu/Kannada/Hindi), `UHDMovies`, `4KHDHub`, `HDHub4u`, `MoviesDrive`, `MoviesMod`, `DramaDrip`, `TopMovies`
-  - **Anime & Indian Dubbed Cartoons:** `HiAnime`, `AnimePahe`, `ToonStream` (Hindi/English dubs), `PureToons` (Hindi/English dubs)
+  - **Direct Mobile & OTT APIs:** `Castle` (EN + Hindi/Tamil/Telugu/Malayalam/Kannada), `NetMirror` (Netflix/PrimeVideo/Hotstar OTT), `DooFlix`, `StreamFlix`, `MovieBlast` (HMAC-SHA256 signed EN/HI/TE), `MovieBox` (HMAC-MD5 signed), `DahmerMovies` (raw 4K/1080p MKV/MP4), `KissKH`
+  - **Encrypted HLS & Direct Web Players:** `VidLink`, `VidRock` (AES-256-GCM), `HdMovie2` (JWT HLS), `Goojara` (Wootly MP4), `Vidnest` (EN/HI), `PlayIMDb` (EN/HI), `VidZee`, `MP4Hydra`, `Vixsrc`, `SoaperTV`, `VidSrc`, `HDRezka`
+  - **Indian Regional & Dual-Audio Cloud Specialists:** `4KHDHub`, `MoviesDrive`, `HDHub4u`, `BollyFlix`, `Movies4u`, `RogMovies`, `VegaMovies`, `ZinkMovies`, `HindMoviez`, `FilmyCab`, `Einthusan` (8 Indian languages), `DesiFlix`, `MultiMovies`, `DVDPlay`, `MalluMV`, `UHDMovies`, `MoviesMod`, `DramaDrip`, `TopMovies`
+  - **Anime & Indian Dubbed Cartoons:** `ToonStream` (Hindi/English dubs), `PureToons`, `HiAnime`, `AnimePahe`
 - **Strict Language Guard:** Backend stream filter automatically retains only English, Indian regional languages (`Hindi`, `Tamil`, `Telugu`, `Malayalam`, `Kannada`, `Bengali`, `Marathi`, `Punjabi`), and Dual/Multi-Audio streams while dropping foreign single-language dubs.
 - **Multi-Tenant Request Isolation:** Uses Node.js `AsyncLocalStorage` (`utils/requestContext.js`) so simultaneous users never share cookies, regions, or filters.
 - **Android-Safe URL Personalization:** Encodes settings in `/key=value/` URL path segments and stamps a unique SHA-1 addon ID (`org.1clickstream.streams_<hash>`).

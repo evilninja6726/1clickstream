@@ -572,7 +572,6 @@ function loadProviderRegistry() {
     vegamovies: {
       name: 'VegaMovies',
       envToggle: 'ENABLE_VEGAMOVIES_PROVIDER',
-      defaultEnabled: false,
       run: (ctx) => require('./providers/vegamovies').getStreams(ctx)
     },
     multimovies: {
@@ -603,6 +602,55 @@ function loadProviderRegistry() {
       envToggle: 'ENABLE_PURETOONS_PROVIDER',
       defaultEnabled: false,
       run: (ctx) => require('./providers/puretoons').getStreams(ctx)
+    },
+    bollyflix: {
+      name: 'BollyFlix',
+      envToggle: 'ENABLE_BOLLYFLIX_PROVIDER',
+      run: (ctx) => require('./providers/bollyflix').getStreams(ctx)
+    },
+    rogmovies: {
+      name: 'RogMovies',
+      envToggle: 'ENABLE_ROGMOVIES_PROVIDER',
+      run: (ctx) => require('./providers/rogmovies').getStreams(ctx)
+    },
+    zinkmovies: {
+      name: 'ZinkMovies',
+      envToggle: 'ENABLE_ZINKMOVIES_PROVIDER',
+      run: (ctx) => require('./providers/zinkmovies').getStreams(ctx)
+    },
+    movies4u: {
+      name: 'Movies4u',
+      envToggle: 'ENABLE_MOVIES4U_PROVIDER',
+      run: (ctx) => require('./providers/movies4u').getStreams(ctx)
+    },
+    hdmovie2: {
+      name: 'HdMovie2',
+      envToggle: 'ENABLE_HDMOVIE2_PROVIDER',
+      run: (ctx) => require('./providers/hdmovie2').getStreams(ctx)
+    },
+    hindmoviez: {
+      name: 'HindMoviez',
+      envToggle: 'ENABLE_HINDMOVIEZ_PROVIDER',
+      defaultEnabled: false,
+      run: (ctx) => require('./providers/hindmoviez').getStreams(ctx)
+    },
+    filmycab: {
+      name: 'FilmyCab',
+      envToggle: 'ENABLE_FILMYCAB_PROVIDER',
+      defaultEnabled: false,
+      run: (ctx) => require('./providers/filmycab').getStreams(ctx)
+    },
+    goojara: {
+      name: 'Goojara',
+      envToggle: 'ENABLE_GOOJARA_PROVIDER',
+      defaultEnabled: false,
+      run: (ctx) => require('./providers/goojara').getStreams(ctx)
+    },
+    kisskh: {
+      name: 'KissKH',
+      envToggle: 'ENABLE_KISSKH_PROVIDER',
+      defaultEnabled: false,
+      run: (ctx) => require('./providers/kisskh').getStreams(ctx)
     }
   };
 }
