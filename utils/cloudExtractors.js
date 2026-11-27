@@ -211,9 +211,64 @@ async function extractBuzzServer(buzzUrl, session) {
   }
 }
 
+async function resolveHubCloud10Gbps(tenGbpsUrl, refererUrl, session) {
+  let current = tenGbpsUrl;
+  for (let hop = 0; hop < 4; hop++) {
+    if (!isSafePublicUrl(current)) return null;
+    try {
+      const parsedCur = new URL(current);
+      const embeddedLink = parsedCur.searchParams.get('link');
+      if (embeddedLink && isSafePublicUrl(embeddedLink)) {
+        return embeddedLink;
+      }
+
+      const res = await session.get(current, {
+        maxRedirects: 0,
+        timeout: 4500,
+        validateStatus: (s) => s >= 200 && s < 400,
+        headers: { Referer: refererUrl }
+      });
+      const loc = res.headers && res.headers.location;
+      if (res.status >= 300 && res.status < 400 && loc) {
+        const nextUrl = safeResolveUrl(loc, current);
+        if (!nextUrl) return null;
+        const parsedNext = new URL(nextUrl);
+        const linkParam = parsedNext.searchParams.get('link');
+        if (linkParam && isSafePublicUrl(linkParam)) {
+          return linkParam;
+        }
+        current = nextUrl;
+        continue;
+      }
+      const ct = String((res.headers && res.headers['content-type']) || '').toLowerCase();
+      if (ct.includes('video/') || ct.includes('octet-stream')) {
+        return current;
+      }
+      return null;
+    } catch (_err) {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function verifyPixelDrainAlive(pdUrl, session) {
+  if (!isSafePublicUrl(pdUrl)) return false;
+  try {
+    const res = await session.head(pdUrl, {
+      timeout: 2500,
+      maxRedirects: 2,
+      validateStatus: (s) => s >= 200 && s < 400
+    });
+    return Boolean(res && res.status >= 200 && res.status < 400);
+  } catch (_e) {
+    return false;
+  }
+}
+
 /**
- * Extracts playable CDN links (`FSL Server`, `Download File`, `BuzzServer`, `PixelServer`,
- * and optionally `10Gbps`) from HubCloud / HubDrive / HubCDN / HBLinks pages.
+ * Extracts playable CDN links (`FSL Server`, `FSLv2`, `Download File`, `BuzzServer`, `PixelServer`,
+ * and `10Gbps` unwrapped to direct `googleusercontent` / R2 URL) from HubCloud / HubDrive / HubCDN pages.
  */
 async function extractHubCloud(urlStr, session, opts = {}) {
   if (!isSafePublicUrl(urlStr)) return [];
@@ -252,17 +307,29 @@ async function extractHubCloud(urlStr, session, opts = {}) {
 
       if (/10\s*gbps/i.test(label)) {
         if (!skip10Gbps) {
-          results.push({ url: fullHref, sourceType: '10Gbps', host: 'HubCloud' });
+          buttonTasks.push(
+            resolveHubCloud10Gbps(fullHref, currentUrl, session).then((direct10g) => {
+              if (direct10g) {
+                results.push({ url: direct10g, sourceType: '10Gbps', host: 'HubCloud' });
+              }
+            })
+          );
         }
         return;
       }
 
-      if (/fsl\s*server|download\s*file|direct\s*download/i.test(label)) {
+      if (/fslv2|fsl\s*server|s3\s*server|download\s*file|direct\s*download/i.test(label)) {
         results.push({ url: fullHref, sourceType: 'FSL', host: 'HubCloud' });
       } else if (/pixeldrain|pixelserver/i.test(label) || /pixeldrain/i.test(fullHref)) {
-        const pd = extractPixelDrain(fullHref) || fullHref.replace('/u/', '/api/file/');
-        if (isSafePublicUrl(pd)) {
-          results.push({ url: pd, sourceType: 'PixelServer', host: 'Pixeldrain' });
+        const pd = extractPixelDrain(fullHref);
+        if (pd && isSafePublicUrl(pd)) {
+          buttonTasks.push(
+            verifyPixelDrainAlive(pd, session).then((alive) => {
+              if (alive) {
+                results.push({ url: pd, sourceType: 'PixelServer', host: 'Pixeldrain' });
+              }
+            })
+          );
         }
       } else if (/buzzserver/i.test(label)) {
         buttonTasks.push(

@@ -55,12 +55,17 @@ async function getStreams(ctx) {
     proxyUrl: process.env.UHDMOVIES_PROXY_URL || ''
   });
   const baseDomain = await getProviderDomain('uhdmovies');
-  const searchCacheKey = `search_${ctx.type}_${ctx.tmdbId}`;
+  const searchCacheKey = `search_${ctx.type}_${ctx.tmdbId}${
+    ctx.type === 'series' && ctx.season ? `_s${ctx.season}` : ''
+  }`;
 
   try {
     let postUrl = await cache.getFromCache(searchCacheKey, 'search');
     if (!postUrl) {
-      const query = `${ctx.title} ${ctx.type === 'movie' && ctx.year ? ctx.year : ''}`.trim();
+      const query =
+        ctx.type === 'series' && ctx.season
+          ? `${ctx.title} Season ${ctx.season}`
+          : `${ctx.title} ${ctx.type === 'movie' && ctx.year ? ctx.year : ''}`.trim();
       const searchUrl = `${baseDomain}/?s=${encodeURIComponent(query)}`;
       debugLog('Searching:', searchUrl);
 
@@ -69,13 +74,19 @@ async function getStreams(ctx) {
       const targetYear = String(ctx.year || '');
       const lowerTitle = ctx.title.toLowerCase();
 
-      $('article a[href], .entry-title a[href], h2 a[href]').each((_i, a) => {
+      $('.box-inner-p a[href], article a[href], .entry-title a[href], h1 a[href], h2 a[href]').each((_i, a) => {
         if (postUrl) return;
         const text = $(a).text().trim();
         const href = $(a).attr('href');
         if (!href || !text.toLowerCase().includes(lowerTitle)) return;
         if (ctx.type === 'movie' && targetYear && !text.includes(targetYear)) {
           return;
+        }
+        if (ctx.type === 'series' && ctx.season) {
+          const wantS = new RegExp(`(?:season\\s*0*${ctx.season}\\b|\\bs0*${ctx.season}\\b)`, 'i');
+          if (/season\s*\d+|\bs\d{1,2}\b/i.test(text) && !wantS.test(text)) {
+            return;
+          }
         }
         try {
           const candidate = new URL(href, baseDomain).toString();

@@ -16,7 +16,7 @@ const {
   extractCodecDetails,
   parseSizeToBytes
 } = require('../utils/decoders');
-const { extractHubCloud } = require('../utils/cloudExtractors');
+const { loadExtractor } = require('../utils/cloudExtractors');
 
 const cache = new RedisCache('4khdhub');
 
@@ -84,18 +84,26 @@ async function getStreams(ctx) {
 
       $('.movie-card, article, .result-item').each((_i, cardEl) => {
         if (targetPageUrl) return;
-        const linkEl = $(cardEl).find('a[href]').first();
+        const rawHref =
+          $(cardEl).attr('href') ||
+          $(cardEl).find('a[href]').first().attr('href');
+        const ariaTitle = ($(cardEl).attr('aria-label') || '')
+          .replace(/\s*details$/i, '')
+          .trim();
         const rawTitle =
-          $(cardEl).find('.movie-card-title, h3, h2').first().text().trim() ||
-          linkEl.text().trim();
-        const metaText = $(cardEl).text();
-        const format = /series|tv|season/i.test(metaText) ? 'Series' : 'Movies';
-        const yearMatch = metaText.match(/\b((?:19|20)\d{2})\b/);
-        const year = yearMatch ? yearMatch[1] : '';
+          $(cardEl).find('.movie-card-title, .card-title, h3, h2').first().text().trim() ||
+          ariaTitle ||
+          $(cardEl).text().trim();
+        const metaText = `${$(cardEl).text()} ${rawHref || ''}`;
+        const format = /series|tv|season|-series-/i.test(metaText)
+          ? 'Series'
+          : 'Movies';
+        const yearMatches = metaText.match(/\b((?:19|20)\d{2})\b/g) || [];
+        const year = yearMatches.find((y) => y !== '2160' && y !== '1080') || '';
 
-        if (matches4kHdHubCard({ title: rawTitle, format, year }, ctx)) {
+        if (rawHref && matches4kHdHubCard({ title: rawTitle, format, year }, ctx)) {
           try {
-            const candidate = new URL(linkEl.attr('href'), baseDomain).toString();
+            const candidate = new URL(rawHref, baseDomain).toString();
             if (isSafePublicUrl(candidate)) targetPageUrl = candidate;
           } catch (_e) {}
         }
@@ -116,28 +124,77 @@ async function getStreams(ctx) {
     const $ = cheerio.load(String(detailRes.data || ''));
     const rawDownloadButtons = [];
 
-    $('.download-item, .episode-download-item, p, div').each((_i, block) => {
-      const header = $(block).text().replace(/\s+/g, ' ').trim();
-      if (ctx.type === 'series' && ctx.season && ctx.episode) {
-        const epTag = new RegExp(
-          `s0*${ctx.season}[\\s._-]*e0*${ctx.episode}\\b|episode\\s*0*${ctx.episode}\\b`,
-          'i'
-        );
-        if (!epTag.test(header)) return;
-      }
+    if (ctx.type === 'series' && ctx.season && ctx.episode) {
+      const epTag = new RegExp(
+        `\\bs0*${ctx.season}[\\s._-]*e0*${ctx.episode}\\b|season\\s*0*${ctx.season}[^a-z0-9]*(?:episode|ep)\\s*0*${ctx.episode}\\b`,
+        'i'
+      );
+      const epItems = $('.episode-download-item');
+      const containers = epItems.length > 0 ? epItems : $('.download-item');
 
-      $(block)
-        .find('a[href]')
-        .each((_j, a) => {
-          const href = $(a).attr('href');
-          if (
-            href &&
-            /redirect|id=|hubcloud|hubdrive|tech\.|\?o=/i.test(href)
-          ) {
-            rawDownloadButtons.push({ href, header });
-          }
-        });
-    });
+      containers.each((_i, block) => {
+        const fileTitle =
+          $(block).find('.episode-file-title').text().replace(/\s+/g, ' ').trim() ||
+          $(block).text().replace(/\s+/g, ' ').trim();
+        if (!epTag.test(fileTitle)) return;
+
+        const sizeBadge = $(block).find('.badge-size').text().trim();
+        const header = sizeBadge && !fileTitle.includes(sizeBadge)
+          ? `${fileTitle} ${sizeBadge}`
+          : fileTitle;
+
+        // Prefer HubCloud links first (HubDrive on the same block is a duplicate mirror of the same file)
+        const linksInBlock = [];
+        $(block)
+          .find('a[href]')
+          .each((_j, a) => {
+            const href = $(a).attr('href');
+            const btnTxt = $(a).text().trim();
+            if (
+              href &&
+              /redirect|id=|hubcloud|hubdrive|tech\.|\?o=/i.test(href)
+            ) {
+              linksInBlock.push({
+                href,
+                header,
+                priority: /hubcloud/i.test(btnTxt) ? 0 : 1
+              });
+            }
+          });
+        linksInBlock.sort((a, b) => a.priority - b.priority);
+        if (linksInBlock.length > 0) {
+          rawDownloadButtons.push(linksInBlock[0]);
+        }
+      });
+    } else {
+      const movieItems = $('.download-item');
+      const containers = movieItems.length > 0 ? movieItems : $('.entry-content p');
+
+      containers.each((_i, block) => {
+        const header = $(block).text().replace(/\s+/g, ' ').trim();
+        const linksInBlock = [];
+        $(block)
+          .find('a[href]')
+          .each((_j, a) => {
+            const href = $(a).attr('href');
+            const btnTxt = $(a).text().trim();
+            if (
+              href &&
+              /redirect|id=|hubcloud|hubdrive|tech\.|\?o=/i.test(href)
+            ) {
+              linksInBlock.push({
+                href,
+                header,
+                priority: /hubcloud/i.test(btnTxt) ? 0 : 1
+              });
+            }
+          });
+        linksInBlock.sort((a, b) => a.priority - b.priority);
+        if (linksInBlock.length > 0) {
+          rawDownloadButtons.push(linksInBlock[0]);
+        }
+      });
+    }
 
     const streams = [];
     const settled = await Promise.allSettled(
@@ -167,12 +224,12 @@ async function getStreams(ctx) {
         }
         if (!unlockedUrl) return [];
 
-        const hcKey = `hc_${Buffer.from(unlockedUrl)
+        const hcKey = `hc_v2_${Buffer.from(unlockedUrl)
           .toString('base64url')
           .slice(0, 64)}`;
         let extracted = await cache.getFromCache(hcKey, 'hubcloud');
         if (!extracted) {
-          extracted = await extractHubCloud(unlockedUrl, session);
+          extracted = await loadExtractor(unlockedUrl, session);
           if (extracted.length > 0) {
             await cache.saveToCache(
               hcKey,

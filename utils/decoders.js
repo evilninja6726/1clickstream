@@ -311,11 +311,11 @@ function formatBytes(bytes) {
 function detectQualityLabel(text) {
   const s = String(text || '').toLowerCase().trim();
   if (/\borg\b|original/i.test(s)) return 'ORG';
-  if (/\b2160p?\b|4k|uhd/i.test(s)) return '2160p';
-  if (/\b1440p?\b|2k/i.test(s)) return '1440p';
-  if (/\b1080p?\b|fhd|full[\s._-]*hd/i.test(s)) return '1080p';
-  if (/\b720p?\b|\bhd\b/i.test(s)) return '720p';
-  if (/\b480p?\b|\bsd\b/i.test(s)) return '480p';
+  if (/\b(?:2160p?|4k|uhd)\b/i.test(s)) return '2160p';
+  if (/\b(?:1440p?|2k)\b/i.test(s)) return '1440p';
+  if (/\b(?:1080p?|fhd)\b|full[\s._-]*hd/i.test(s)) return '1080p';
+  if (/\b(?:720p?|hd)\b/i.test(s)) return '720p';
+  if (/\b(?:480p?|sd)\b/i.test(s)) return '480p';
   if (/\b360p?\b/i.test(s)) return '360p';
   if (/camrip|hdcam|\bcam\b/i.test(s)) return 'CAM';
   return 'Auto';

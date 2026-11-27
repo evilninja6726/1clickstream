@@ -474,10 +474,14 @@ test('StreamProxy signs header-locked streams, rewrites M3U8 manifests, and clam
   } = require('../utils/streamProxy');
   const { detectQualityLabel } = require('../utils/decoders');
 
-  // Bare resolution keys from VidLink map cleanly
+  // Bare resolution keys from VidLink map cleanly, and -4kHdHub domain tag doesn't override 1080p
   assert.equal(detectQualityLabel('1080'), '1080p');
   assert.equal(detectQualityLabel('720'), '720p');
   assert.equal(detectQualityLabel('360'), '360p');
+  assert.equal(
+    detectQualityLabel('Snowpiercer.S01E05.1080p.NF.WEB-DL-4kHdHub.Com.mkv'),
+    '1080p'
+  );
 
   // Headerless stream stays direct
   const direct = wrapStreamWithProxyIfNeeded(
