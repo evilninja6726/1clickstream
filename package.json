@@ -1,0 +1,43 @@
+{
+  "name": "1clickstream",
+  "version": "1.0.0",
+  "description": "1ClickStream — 100% Direct HTTP & HLS Stremio/Nuvio Stream Addon across 16+ providers (Zero Torrents/P2P)",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "lint": "node scripts/lint.js",
+    "test": "node --test tests/*.test.js",
+    "scraper": "node scrapersdirect/cli.js"
+  },
+  "keywords": [
+    "stremio",
+    "nuvio",
+    "stremio-addon",
+    "direct-http",
+    "hls",
+    "streams",
+    "1clickstream"
+  ],
+  "author": "1ClickStream Contributors",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.7.9",
+    "axios-cookiejar-support": "^5.0.3",
+    "cheerio": "^1.0.0",
+    "cors": "^2.8.5",
+    "crypto-js": "^4.2.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "fast-levenshtein": "^3.0.0",
+    "form-data": "^4.0.1",
+    "ioredis": "^5.4.2",
+    "rot13-cipher": "^1.0.0",
+    "stremio-addon-sdk": "^1.6.10",
+    "string-similarity": "^4.0.4",
+    "tough-cookie": "^5.0.0"
+  }
+}

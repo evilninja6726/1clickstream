@@ -1,0 +1,27 @@
+{
+  "id": "org.1clickstream.streams",
+  "version": "1.0.0",
+  "name": "1ClickStream | Direct HTTP Streams",
+  "description": "100% Direct HTTP/HTTPS & HLS streams from 16+ cloud and web sources (ShowBox/FebBox, UHDMovies, 4KHDHub, VidZee, Vixsrc, MovieBox, HiAnime & more). Zero P2P/Torrents.",
+  "logo": "/static/logo.svg",
+  "background": "/static/background.svg",
+  "resources": [
+    "stream"
+  ],
+  "types": [
+    "movie",
+    "series"
+  ],
+  "idPrefixes": [
+    "tt",
+    "tmdb"
+  ],
+  "catalogs": [],
+  "p2pNotSupported": true,
+  "behaviorHints": {
+    "configurable": true,
+    "configurationRequired": false,
+    "p2pNotSupported": true
+  },
+  "config": []
+}

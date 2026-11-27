@@ -1,0 +1,29 @@
+services:
+  1clickstream-addon:
+    build: .
+    image: 1clickstream-addon:latest
+    container_name: 1clickstream-addon
+    ports:
+      - "7000:7000"
+    env_file:
+      - .env
+    environment:
+      - PORT=7000
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_started
+        required: false
+
+  redis:
+    image: redis:7-alpine
+    container_name: 1clickstream-redis
+    profiles:
+      - with-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+volumes:
+  redis_data:

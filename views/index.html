@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1ClickStream — Direct HTTP Stremio &amp; Nuvio Addon Configurator</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f1628;
+      --panel-border: #1e293b;
+      --accent: #06b6d4;
+      --accent-2: #6366f1;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at 15% 15%, #111c38 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 32px 20px 72px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand img {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(6, 182, 212, 0.15);
+      color: #22d3ee;
+      border: 1px solid rgba(6, 182, 212, 0.35);
+    }
+    .card {
+      background: rgba(15, 22, 40, 0.92);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 1.12rem;
+    }
+    .card p.sub {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #cbd5e1;
+    }
+    input[type="text"],
+    input[type="password"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #090e1a;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    button:hover { opacity: 0.94; }
+    button:active { transform: scale(0.98); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+    }
+    .btn-secondary {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+    }
+    .providers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .provider-tile {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #090e1a;
+      border: 1px solid #1e293b;
+    }
+    .provider-tile label {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .provider-tile select {
+      width: 84px;
+      padding: 4px 6px;
+      font-size: 0.8rem;
+    }
+    .quota-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #090e1a;
+      border: 1px solid #1e293b;
+      display: none;
+    }
+    .quota-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .quota-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--ok), var(--accent));
+      transition: width 0.25s ease;
+    }
+    .url-preview {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #050811;
+      border: 1px solid #1e293b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      word-break: break-all;
+      color: #67e8f9;
+      margin-bottom: 14px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .status-msg {
+      margin-top: 10px;
+      font-size: 0.86rem;
+    }
+    .video-tutorial-panel {
+      position: fixed;
+      top: 0;
+      right: -420px;
+      width: min(400px, 92vw);
+      height: 100vh;
+      background: #0b1120;
+      border-left: 1px solid #1e293b;
+      padding: 24px;
+      transition: right 0.25s ease;
+      z-index: 50;
+      overflow-y: auto;
+    }
+    .video-tutorial-panel.open { right: 0; }
+    .toggle-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 8px;
+    }
+    .toggle-list label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <img src="/static/logo.svg" alt="1ClickStream Logo" />
+        <div>
+          <h1>1ClickStream <span class="badge">Zero Torrents · Direct HTTP</span></h1>
+          <div style="color: var(--muted); font-size: 0.88rem;">
+            16+ Parallel Cloud &amp; Direct Stream Providers for Stremio &amp; Nuvio
+          </div>
+        </div>
+      </div>
+      <button type="button" class="btn-secondary" id="openGuideBtn">
+        FebBox Cookie Guide
+      </button>
+    </header>
+
+    <!-- 1. FebBox Personal Cookie & Region -->
+    <section class="card">
+      <h2>1. FebBox Cloud Quota &amp; CDN Region (Optional — Unlocks 4K / DV / HDR10+)</h2>
+      <p class="sub">
+        Add one or more free <code>febbox.com</code> <code>ui</code> cookies (100 GB/month each). 1ClickStream automatically selects whichever account has the most remaining bandwidth.
+      </p>
+      <div class="row">
+        <div>
+          <label for="primaryCookie">Primary FebBox <code>ui</code> Cookie</label>
+          <input
+            type="password"
+            id="primaryCookie"
+            class="cookie-input"
+            placeholder="eyJhbGciOiJIUzI1NiIs..."
+            autocomplete="off"
+          />
+        </div>
+        <div>
+          <label for="regionSelector">ShowBox / FebBox OSS Region</label>
+          <select id="regionSelector">
+            <option value="USA7">USA7 — US East (Default, Fastest)</option>
+            <option value="USA6">USA6 — US Central</option>
+            <option value="USA5">USA5 — US West</option>
+            <option value="EU1">EU1 — Europe Central</option>
+            <option value="EU2">EU2 — Europe West</option>
+            <option value="IN1">IN1 — India / South Asia</option>
+            <option value="SG1">SG1 — Singapore / SEA</option>
+            <option value="HK1">HK1 — Hong Kong</option>
+            <option value="JP1">JP1 — Japan</option>
+            <option value="AU1">AU1 — Australia</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top: 12px;">
+        <label for="multiCookieList">Additional FebBox Cookies Pool (Optional, one per line)</label>
+        <textarea
+          id="multiCookieList"
+          rows="2"
+          placeholder="Paste extra ui=... tokens (one per line) to pool multiple 100 GB accounts"
+        ></textarea>
+      </div>
+
+      <div class="actions" style="margin-top: 12px;">
+        <button type="button" class="btn-secondary" id="validateCookieBtn">Validate Cookie</button>
+        <button type="button" class="btn-secondary" id="checkQuotaBtn">Check Remaining GB</button>
+      </div>
+      <div id="cookieStatus" class="status-msg"></div>
+      <div id="quotaBox" class="quota-box">
+        <div id="quotaText" style="font-size: 0.86rem;"></div>
+        <div class="quota-bar"><div id="quotaBarFill" class="quota-bar-fill"></div></div>
+      </div>
+    </section>
+
+    <!-- 2. Providers & Per-Provider Minimum Quality -->
+    <section class="card">
+      <h2>2. Stream Providers &amp; Minimum Resolution</h2>
+      <p class="sub">
+        Choose which direct HTTP/HLS sources run in parallel and set optional minimum resolutions per source.
+      </p>
+      <div class="actions" style="margin-bottom: 14px;">
+        <button type="button" class="btn-secondary" id="selectAllBtn">Select All</button>
+        <button type="button" class="btn-secondary" id="selectFastBtn">Fast API Sources Only</button>
+      </div>
+      <div id="providersGrid" class="providers-grid"></div>
+    </section>
+
+    <!-- 3. Codec Filters & Advanced Options -->
+    <section class="card">
+      <h2>3. Codec Filters &amp; Advanced Settings</h2>
+      <p class="sub">
+        Exclude Dolby Vision or HDR if your display renders purple/green tints, or configure anime episode numbering.
+      </p>
+      <div class="toggle-list">
+        <label><input type="checkbox" id="excludeDV" /> Exclude Dolby Vision (DV)</label>
+        <label><input type="checkbox" id="excludeHDR" /> Exclude HDR / HDR10 / HDR10+</label>
+        <label><input type="checkbox" id="relativeAnimeEp" checked /> Relative Episode Numbering for Anime Arcs</label>
+      </div>
+      <div class="row" style="margin-top: 14px;">
+        <div>
+          <label for="scraperApiKey">Optional ScraperAPI Key (Kept private in URL only)</label>
+          <input type="password" id="scraperApiKey" placeholder="Optional proxy API key" autocomplete="off" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Generated Install Link -->
+    <section class="card">
+      <h2>4. Install Your Personalized 1ClickStream Addon</h2>
+      <p class="sub">
+        Settings are encoded as Android-safe URL path segments so Stremio never strips your preferences.
+      </p>
+      <div id="manifestPreview" class="url-preview"></div>
+      <div class="actions">
+        <button type="button" class="btn-primary" id="installStremioBtn">Install in Stremio</button>
+        <button type="button" class="btn-secondary" id="copyUrlBtn">Copy Manifest URL</button>
+      </div>
+      <div id="installFeedback" class="status-msg"></div>
+    </section>
+  </div>
+
+  <!-- Slide-out FebBox Setup Guide -->
+  <aside id="guidePanel" class="video-tutorial-panel" aria-label="FebBox Cookie Setup Guide">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0;">How to Get Your FebBox Cookie</h3>
+      <button type="button" class="btn-secondary" id="closeGuideBtn">Close</button>
+    </div>
+    <ol style="padding-left: 18px; color: #cbd5e1; font-size: 0.9rem;">
+      <li>Sign in for free at <strong>https://www.febbox.com</strong> using Google or email.</li>
+      <li>Press <strong>F12</strong> (Developer Tools) &rarr; open the <strong>Application</strong> (or <strong>Storage</strong>) tab.</li>
+      <li>Expand <strong>Cookies &rarr; https://www.febbox.com</strong>.</li>
+      <li>Find the cookie named <strong><code>ui</code></strong> (starts with <code>eyJ...</code>).</li>
+      <li>Copy its value, paste it into the Primary Cookie box, and click <strong>Validate Cookie</strong>.</li>
+    </ol>
+    <p style="color: var(--muted); font-size: 0.84rem;">
+      Tip: Every free FebBox account includes 100 GB/month of high-speed 4K/HDR streaming. Paste 2–3 cookies in the Multi-Cookie pool and 1ClickStream will automatically pick whichever account has the most remaining bandwidth!
+    </p>
+  </aside>
+
+  <script>
+    (function () {
+      const PROVIDERS = [
+        { id: 'showbox', label: 'ShowBox / FebBox', fast: true },
+        { id: 'vidzee', label: 'VidZee', fast: true },
+        { id: 'mp4hydra', label: 'MP4Hydra', fast: true },
+        { id: 'vixsrc', label: 'Vixsrc (HLS)', fast: true },
+        { id: 'moviebox', label: 'MovieBox', fast: true },
+        { id: 'soapertv', label: 'SoaperTV', fast: true },
+        { id: 'vidsrc', label: 'VidSrc', fast: true },
+        { id: 'uhdmovies', label: 'UHDMovies (4K)', fast: false },
+        { id: '4khdhub', label: '4KHDHub', fast: false },
+        { id: 'hdhub4u', label: 'HDHub4u', fast: false },
+        { id: 'moviesdrive', label: 'MoviesDrive', fast: false },
+        { id: 'moviesmod', label: 'MoviesMod', fast: false },
+        { id: 'dramadrip', label: 'DramaDrip', fast: false },
+        { id: 'topmovies', label: 'TopMovies', fast: false },
+        { id: 'hianime', label: 'HiAnime', fast: true },
+        { id: 'animepahe', label: 'AnimePahe', fast: true }
+      ];
+
+      const QUALITIES = ['', '360p', '480p', '720p', '1080p', '2160p'];
+      const grid = document.getElementById('providersGrid');
+
+      PROVIDERS.forEach((p) => {
+        const tile = document.createElement('div');
+        tile.className = 'provider-tile';
+
+        const lbl = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        cb.dataset.provider = p.id;
+        cb.addEventListener('change', updatePreview);
+
+        const span = document.createElement('span');
+        span.textContent = p.label;
+        lbl.appendChild(cb);
+        lbl.appendChild(span);
+
+        const sel = document.createElement('select');
+        sel.dataset.minQualityFor = p.id;
+        QUALITIES.forEach((q) => {
+          const opt = document.createElement('option');
+          opt.value = q;
+          opt.textContent = q || 'Any';
+          sel.appendChild(opt);
+        });
+        sel.addEventListener('change', updatePreview);
+
+        tile.appendChild(lbl);
+        tile.appendChild(sel);
+        grid.appendChild(tile);
+      });
+
+      function normalizeCookieInput(val) {
+        const s = (val || '').trim();
+        return s.startsWith('ui=') ? s.slice(3).trim() : s;
+      }
+
+      function buildManifestUrl() {
+        const segments = [];
+        const primary = normalizeCookieInput(document.getElementById('primaryCookie').value);
+        const extraLines = document
+          .getElementById('multiCookieList')
+          .value.split(/\r?\n/)
+          .map(normalizeCookieInput)
+          .filter(Boolean);
+
+        const allCookies = [primary, ...extraLines].filter(Boolean);
+        if (allCookies.length === 1) {
+          segments.push('cookie=' + encodeURIComponent(allCookies[0]));
+        } else if (allCookies.length > 1) {
+          segments.push('cookies=' + encodeURIComponent(JSON.stringify(allCookies)));
+        }
+
+        const region = document.getElementById('regionSelector').value;
+        if (region) {
+          segments.push('region=' + encodeURIComponent(region));
+        }
+
+        const selected = [];
+        document.querySelectorAll('input[data-provider]').forEach((cb) => {
+          if (cb.checked) selected.push(cb.dataset.provider);
+        });
+        if (selected.length > 0 && selected.length < PROVIDERS.length) {
+          segments.push('providers=' + encodeURIComponent(selected.join(',')));
+        }
+
+        const minQualities = {};
+        document.querySelectorAll('select[data-min-quality-for]').forEach((sel) => {
+          if (sel.value) minQualities[sel.dataset.minQualityFor] = sel.value;
+        });
+        if (Object.keys(minQualities).length > 0) {
+          segments.push('min_qualities=' + encodeURIComponent(JSON.stringify(minQualities)));
+        }
+
+        const excludeDV = document.getElementById('excludeDV').checked;
+        const excludeHDR = document.getElementById('excludeHDR').checked;
+        if (excludeDV || excludeHDR) {
+          segments.push(
+            'exclude_codecs=' + encodeURIComponent(JSON.stringify({ excludeDV, excludeHDR }))
+          );
+        }
+
+        if (!document.getElementById('relativeAnimeEp').checked) {
+          segments.push('useRelativeEpisodeNumber=false');
+        }
+
+        const scraperKey = document.getElementById('scraperApiKey').value.trim();
+        if (scraperKey) {
+          segments.push('scraper_api_key=' + encodeURIComponent(scraperKey));
+        }
+
+        const prefix = segments.length > 0 ? '/' + segments.join('/') : '';
+        return window.location.origin + prefix + '/manifest.json';
+      }
+
+      function updatePreview() {
+        document.getElementById('manifestPreview').textContent = buildManifestUrl();
+      }
+
+      // Hydrate form from existing `/key=value/configure` path segments if opened from Stremio
+      (function hydrateFromPath() {
+        const parts = window.location.pathname.split('/').filter(Boolean);
+        parts.forEach((seg) => {
+          const idx = seg.indexOf('=');
+          if (idx <= 0) return;
+          const key = seg.slice(0, idx);
+          let val = seg.slice(idx + 1);
+          try { val = decodeURIComponent(val); } catch (_e) {}
+
+          if (key === 'cookie') {
+            document.getElementById('primaryCookie').value = val;
+          } else if (key === 'region') {
+            document.getElementById('regionSelector').value = val.toUpperCase();
+          } else if (key === 'providers') {
+            const set = new Set(val.toLowerCase().split(','));
+            document.querySelectorAll('input[data-provider]').forEach((cb) => {
+              cb.checked = set.has(cb.dataset.provider);
+            });
+          }
+        });
+      })();
+
+      ['primaryCookie', 'multiCookieList', 'regionSelector', 'excludeDV', 'excludeHDR', 'relativeAnimeEp', 'scraperApiKey']
+        .forEach((id) => {
+          document.getElementById(id).addEventListener('input', updatePreview);
+          document.getElementById(id).addEventListener('change', updatePreview);
+        });
+
+      document.getElementById('selectAllBtn').addEventListener('click', () => {
+        document.querySelectorAll('input[data-provider]').forEach((cb) => { cb.checked = true; });
+        updatePreview();
+      });
+
+      document.getElementById('selectFastBtn').addEventListener('click', () => {
+        const fastSet = new Set(PROVIDERS.filter((p) => p.fast).map((p) => p.id));
+        document.querySelectorAll('input[data-provider]').forEach((cb) => {
+          cb.checked = fastSet.has(cb.dataset.provider);
+        });
+        updatePreview();
+      });
+
+      document.getElementById('validateCookieBtn').addEventListener('click', async () => {
+        const statusEl = document.getElementById('cookieStatus');
+        const cookie = normalizeCookieInput(document.getElementById('primaryCookie').value);
+        if (!cookie) {
+          statusEl.style.color = 'var(--warn)';
+          statusEl.textContent = 'Enter a FebBox ui cookie first.';
+          return;
+        }
+        statusEl.style.color = 'var(--muted)';
+        statusEl.textContent = 'Validating cookie with FebBox...';
+        try {
+          const res = await fetch('/api/validate-cookie', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cookie })
+          });
+          const data = await res.json();
+          if (data.valid) {
+            statusEl.style.color = 'var(--ok)';
+            statusEl.textContent = 'Cookie is valid and returning direct streams (' + (data.stage || 'ok') + ').';
+          } else {
+            statusEl.style.color = 'var(--err)';
+            statusEl.textContent = data.error || 'Cookie validation failed.';
+          }
+        } catch (err) {
+          statusEl.style.color = 'var(--err)';
+          statusEl.textContent = 'Request failed: ' + err.message;
+        }
+      });
+
+      document.getElementById('checkQuotaBtn').addEventListener('click', async () => {
+        const statusEl = document.getElementById('cookieStatus');
+        const quotaBox = document.getElementById('quotaBox');
+        const quotaText = document.getElementById('quotaText');
+        const quotaFill = document.getElementById('quotaBarFill');
+        const cookie = normalizeCookieInput(document.getElementById('primaryCookie').value);
+        if (!cookie) {
+          statusEl.style.color = 'var(--warn)';
+          statusEl.textContent = 'Enter a FebBox ui cookie first.';
+          return;
+        }
+        statusEl.style.color = 'var(--muted)';
+        statusEl.textContent = 'Checking FebBox monthly quota...';
+        try {
+          const res = await fetch('/api/febbox-flow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cookie })
+          });
+          const data = await res.json();
+          if (data.ok) {
+            const limitGb = (data.traffic_limit_mb / 1024).toFixed(1);
+            const remGb = (data.remaining_mb / 1024).toFixed(1);
+            const pct = data.traffic_limit_mb > 0
+              ? Math.min(100, Math.max(0, Math.round((data.remaining_mb / data.traffic_limit_mb) * 100)))
+              : 0;
+            quotaBox.style.display = 'block';
+            quotaText.textContent =
+              'Remaining Quota: ' + remGb + ' GB / ' + limitGb + ' GB (' + (data.is_vip ? 'VIP' : 'Free Tier') + ')';
+            quotaFill.style.width = pct + '%';
+            statusEl.textContent = '';
+          } else {
+            statusEl.style.color = 'var(--err)';
+            statusEl.textContent = data.error || 'Unable to read quota.';
+          }
+        } catch (err) {
+          statusEl.style.color = 'var(--err)';
+          statusEl.textContent = 'Quota request failed: ' + err.message;
+        }
+      });
+
+      document.getElementById('copyUrlBtn').addEventListener('click', async () => {
+        const url = buildManifestUrl();
+        const fb = document.getElementById('installFeedback');
+        try {
+          await navigator.clipboard.writeText(url);
+          fb.style.color = 'var(--ok)';
+          fb.textContent = 'Copied Manifest URL to clipboard! Paste it into Stremio -> Addons.';
+        } catch (_err) {
+          fb.style.color = 'var(--warn)';
+          fb.textContent = 'Select and copy the URL from the box above.';
+        }
+      });
+
+      document.getElementById('installStremioBtn').addEventListener('click', () => {
+        const httpUrl = buildManifestUrl();
+        const stremioUrl = httpUrl.replace(/^https?:\/\//i, 'stremio://');
+        window.location.href = stremioUrl;
+      });
+
+      document.getElementById('openGuideBtn').addEventListener('click', () => {
+        document.getElementById('guidePanel').classList.add('open');
+      });
+      document.getElementById('closeGuideBtn').addEventListener('click', () => {
+        document.getElementById('guidePanel').classList.remove('open');
+      });
+
+      updatePreview();
+    })();
+  </script>
+</body>
+</html>
